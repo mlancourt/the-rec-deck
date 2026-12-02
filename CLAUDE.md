@@ -20,8 +20,8 @@ A personal game console: a static PWA "shell" hosting pluggable game "cartridges
 The spec is the whole job. Write the smallest diff that does it.
 
 - **Reuse first.** Use what the spec names and what is already in this repo before writing anything new.
-- **Add nothing the spec didn't ask for:** no new state, setting, option, flag, file, dependency or abstraction, and no handling for cases the spec doesn't name.
-- **If the spec seems to need more** (a missing case, a second state, a new helper), stop and say so in your report. Don't build it on your own judgment.
+- **Add nothing the spec didn't ask for:** no new state, setting, option, flag or dependency, and no handling for cases neither the spec nor this file names.
+- **If the spec seems to need more** (a missing case, a second state), stop and say so in your report. Don't build it on your own judgment.
 
 ## Dates
 - Central time, `YYYY-MM-DD` strings from `Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })` (`src/shell/dates.ts`, `worker/src/streaks.ts`).
