@@ -15,6 +15,14 @@ A personal game console: a static PWA "shell" hosting pluggable game "cartridges
 - PWA: `public/manifest.webmanifest` + a service worker generated at build time from `src/shell/sw-template.js` (precache app shell, network-first `/api/*`, cache-first assets). Must install on iOS and play fully offline.
 - No CDNs, no external fonts, no analytics, no trackers. Self-contained assets only. The ONLY network calls the page makes are to the Worker, and only from `src/shell/api.ts`.
 
+## Build small
+
+The spec is the whole job. Write the smallest diff that does it.
+
+- **Reuse first.** Use what the spec names and what is already in this repo before writing anything new.
+- **Add nothing the spec didn't ask for:** no new state, setting, option, flag, file, dependency or abstraction, and no handling for cases the spec doesn't name.
+- **If the spec seems to need more** (a missing case, a second state, a new helper), stop and say so in your report. Don't build it on your own judgment.
+
 ## Dates
 - Central time, `YYYY-MM-DD` strings from `Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })` (`src/shell/dates.ts`, `worker/src/streaks.ts`).
 - NEVER `new Date("YYYY-MM-DD")`. Date arithmetic goes through `addDays`. Render date strings verbatim.
