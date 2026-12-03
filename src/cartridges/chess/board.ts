@@ -286,8 +286,10 @@ export class BoardView {
     this.sq = sq;
     this.trayH = trayH;
     this.oy = trayH;
-    this.scale = Math.max(1, Math.floor(sq / N));
-    this.trayScale = Math.max(1, Math.floor(trayH / N));
+    // Fit by the drawn art, not the sprite box: the grids keep rows and columns 0-1 and 30-31 empty,
+    // so the box may run a hair past the square while every drawn pixel stays an art pixel inside it.
+    this.scale = Math.max(1, Math.floor(sq / (N - 2)));
+    this.trayScale = Math.max(1, Math.floor(trayH / (N - 2)));
     this.paintSurface();
     this.canvas.width = sq * 8;
     this.canvas.height = sq * 8 + trayH * 2;
