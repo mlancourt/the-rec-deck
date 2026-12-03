@@ -50,15 +50,26 @@ for (let i = days - 1; i >= 0; i--) {
   const games = 1 + Math.floor(Math.random() * 4);
   for (let g = 0; g < games; g++) {
     const r = Math.random();
-    const body = {
-      result_id: randomUUID(),
-      game: 'coin-flip',
-      date,
-      outcome: r < 0.05 ? 'abandon' : r < 0.52 ? 'win' : 'loss',
-      duration_s: 2 + Math.floor(Math.random() * 6),
-      meta: { seeded: true },
-      cartridge: { title: 'COIN FLIP', kind: 'session', scoring: 'winloss' },
-    };
+    const chess = Math.random() < 0.5;
+    const body = chess
+      ? {
+          result_id: randomUUID(),
+          game: 'chess',
+          date,
+          outcome: r < 0.05 ? 'abandon' : r < 0.15 ? 'draw' : r < 0.55 ? 'win' : 'loss',
+          duration_s: 120 + Math.floor(Math.random() * 900),
+          meta: { seeded: true },
+          cartridge: { title: 'CHESS', kind: 'session', scoring: 'winloss' },
+        }
+      : {
+          result_id: randomUUID(),
+          game: 'klondike',
+          date,
+          outcome: r < 0.4 ? 'win' : 'loss',
+          duration_s: 150 + Math.floor(Math.random() * 600),
+          meta: { seeded: true },
+          cartridge: { title: 'KLONDIKE', kind: 'session', scoring: 'time' },
+        };
     const res = await fetch(new URL('/api/result', url), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
