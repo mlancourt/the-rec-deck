@@ -1,7 +1,7 @@
 import type { Scoreboard } from './contract';
 import { centralStamp } from './dates';
 import { findCartridge, onSnapshot, refreshScoreboard, type Snapshot } from './deck';
-import { h, sparkline } from './dom';
+import { formatBest, h, sparkline } from './dom';
 
 const dash = (v: string | number | null | undefined) => (v === null || v === undefined ? '—' : v);
 
@@ -14,7 +14,7 @@ function board(b: Scoreboard): HTMLElement[] {
       h('td.digits', { 'data-label': 'PLAYS' }, g.plays),
       h('td.digits', { 'data-label': 'WINS' }, g.wins),
       h('td.digits', { 'data-label': 'WIN%' }, `${g.win_pct}%`),
-      h('td.digits', { 'data-label': 'BEST' }, dash(g.best)),
+      h('td.digits', { 'data-label': 'BEST' }, formatBest(g.best, findCartridge(g.id)?.manifest.scoring)),
       h('td.digits', { 'data-label': 'STREAK' }, `${g.streak}/${g.longest_streak}`),
       h('td.date', { 'data-label': 'LAST' }, dash(g.last_played)),
       h('td.sparkcell', { 'data-label': '30 DAYS' }, sparkline(g.spark)),

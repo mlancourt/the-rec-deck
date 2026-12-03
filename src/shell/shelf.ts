@@ -1,12 +1,12 @@
 import type { Cartridge, GameStats } from './contract';
 import { cartridges, onSnapshot } from './deck';
-import { h } from './dom';
+import { formatBest, h } from './dom';
 
 function cornerStat(cart: Cartridge, s: GameStats | undefined): HTMLElement {
   if (!s || s.plays === 0) return h('span.corner.dim', {}, 'NEW');
   if (cart.manifest.scoring === 'winloss' || cart.manifest.kind === 'daily')
     return h('span.corner', { title: `Longest ${s.longest_streak}` }, h('small', {}, 'STREAK'), h('b.digits', {}, s.streak));
-  return h('span.corner', {}, h('small', {}, 'BEST'), h('b.digits', {}, s.best ?? '—'));
+  return h('span.corner', {}, h('small', {}, 'BEST'), h('b.digits', {}, formatBest(s.best, cart.manifest.scoring)));
 }
 
 export function renderShelf(main: HTMLElement): () => void {

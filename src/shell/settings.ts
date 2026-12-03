@@ -30,7 +30,7 @@ export function renderSettings(main: HTMLElement): () => void {
   const clear = async () => {
     const n = Number(pending.textContent);
     const warn = n > 0 ? `\n\n${n} result(s) have NOT synced yet and will be lost.` : '';
-    if (!confirm(`Clear all local data on this device (token, settings, cached scores, queue)?${warn}`)) return;
+    if (!confirm(`Clear all local data on this device (token, settings, cached scores, queue, and game saves: the chess ladder and any game in progress)?${warn}`)) return;
     clearAllPrefs();
     await deleteQueueDb();
     location.reload();
@@ -57,13 +57,13 @@ export function renderSettings(main: HTMLElement): () => void {
       h(
         'div.setting',
         {},
-        h('span', {}, h('b', {}, 'Queued results'), h('small', {}, isMock ? 'Mock mode: results are held, never sent.' : 'Waiting to sync.')),
+        h('span', {}, h('b', {}, 'Queued results'), h('small', {}, isMock ? 'Mock mode: results are not stored and never sent.' : 'Waiting to sync.')),
         h('span.row', {}, pending, h('button.btn', { onclick: () => void flushQueue() }, 'Sync now')),
       ),
       h(
         'div.setting',
         {},
-        h('span', {}, h('b', {}, 'Clear local data'), h('small', {}, 'Token, settings, cached scores, and the queue.')),
+        h('span', {}, h('b', {}, 'Clear local data'), h('small', {}, 'Token, settings, cached scores, the queue, and game saves (the chess ladder and any game in progress).')),
         h('button.btn.danger', { onclick: () => void clear() }, 'Clear'),
       ),
     ),

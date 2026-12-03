@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { postResult } from './api';
-import { createQueue, memoryStore, type QueuedResult } from './queue';
+import { createQueue, idbStore, memoryStore, type QueueStore, type QueuedResult } from './queue';
 
 const item = (id: string, queued_at = 1): QueuedResult => ({
   result_id: id,
@@ -84,5 +84,85 @@ describe('result queue', () => {
     await q.enqueue(item('a'));
     await q.enqueue(item('a'));
     expect(await q.size()).toBe(1);
+  });
+
+  it('retries a store write that fails once, and gives up after the second failure', async () => {
+    const flaky = (failures: number): QueueStore => {
+      const inner = memoryStore();
+      return { ...inner, put: (i) => (failures-- > 0 ? Promise.reject(new Error('store lost')) : inner.put(i)) };
+    };
+    const once = createQueue(flaky(1), () => null);
+    await once.enqueue(item('a'));
+    expect(await once.size()).toBe(1);
+    const twice = createQueue(flaky(2), () => null);
+    await expect(twice.enqueue(item('a'))).rejects.toThrow('store lost');
+  });
+
+  it('sends a result enqueued while a flush is running when that flush ends', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const sent: string[] = [];
+    const q = createQueue(memoryStore(), () => async (r) => {
+      sent.push(r.result_id);
+      if (r.result_id === 'a') await gate;
+      return { ok: true, status: 201, json: async () => ({ last: r.result_id }) };
+    });
+    await q.enqueue(item('a'));
+    const running = q.flush();
+    await vi.waitFor(() => expect(sent).toEqual(['a']));
+    await q.enqueue(item('b', 2));
+    release();
+    const report = await running;
+    expect(sent).toEqual(['a', 'b']);
+    expect(report).toMatchObject({ sent: 2, remaining: 0, lastBody: { last: 'b' } });
+    expect(await q.size()).toBe(0);
+  });
+});
+
+describe('idbStore', () => {
+  /** Just enough IndexedDB for idbStore: the first connection is dead, later ones work. */
+  function fakeIndexedDB() {
+    const data = new Map<string, QueuedResult>();
+    let opens = 0;
+    const request = <T>(t: { oncomplete?: () => void }, result: T) => {
+      queueMicrotask(() => t.oncomplete?.());
+      return { result };
+    };
+    const connection = (dead: boolean) => ({
+      transaction() {
+        if (dead) throw new Error('Connection to Indexed Database server lost');
+        const t: { oncomplete?: () => void; objectStore?: () => unknown } = {};
+        t.objectStore = () => ({
+          put: (v: QueuedResult) => (data.set(v.result_id, v), request(t, v.result_id)),
+          getAll: () => request(t, [...data.values()]),
+          delete: (id: string) => (data.delete(id), request(t, undefined)),
+        });
+        return t;
+      },
+    });
+    const idb = {
+      opens: () => opens,
+      open() {
+        const req: { result?: unknown; onsuccess?: () => void } = {};
+        req.result = connection(++opens === 1);
+        setTimeout(() => req.onsuccess?.());
+        return req;
+      },
+    };
+    return idb;
+  }
+
+  it('opens a fresh connection after a failed transaction instead of reusing the dead one', async () => {
+    const idb = fakeIndexedDB();
+    vi.stubGlobal('indexedDB', idb);
+    try {
+      const store = idbStore();
+      await expect(store.put(item('a'))).rejects.toThrow('lost');
+      await store.put(item('a'));
+      expect(idb.opens()).toBe(2);
+      expect((await store.all()).map((r) => r.result_id)).toEqual(['a']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -28,9 +28,9 @@ const chrome = h(
   main,
 );
 
-onPending((n) => {
-  queued.hidden = n === 0;
-  queued.textContent = `${n} QUEUED`;
+onPending((n, notSaved) => {
+  queued.hidden = n === 0 && !notSaved;
+  queued.textContent = notSaved ? 'NOT SAVED' : `${n} QUEUED`;
 });
 
 let cleanup: () => void = () => {};

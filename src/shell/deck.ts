@@ -82,7 +82,9 @@ export async function refreshScoreboard(): Promise<void> {
 
 // ---- result queue ----
 
-const pendingListeners = new Set<(n: number) => void>();
+const pendingListeners = new Set<(n: number, notSaved: boolean) => void>();
+/** Set once a result could not be stored on this device, even after a retry. */
+let notSaved = false;
 
 export const queue = createQueue(idbStore(), () => {
   const cfg = apiConfig();
@@ -92,10 +94,10 @@ export const queue = createQueue(idbStore(), () => {
 
 async function announcePending(): Promise<void> {
   const n = await queue.size().catch(() => 0);
-  for (const fn of pendingListeners) fn(n);
+  for (const fn of pendingListeners) fn(n, notSaved);
 }
 
-export function onPending(fn: (n: number) => void): () => void {
+export function onPending(fn: (n: number, notSaved: boolean) => void): () => void {
   pendingListeners.add(fn);
   void announcePending();
   return () => pendingListeners.delete(fn);
@@ -113,6 +115,7 @@ export async function flushQueue(): Promise<void> {
 }
 
 export async function submitResult(cart: Cartridge, result: GameResult): Promise<void> {
+  if (isMock) return; // mock mode: never stored, never sent
   const m = cart.manifest;
   const envelope: ResultEnvelope = {
     ...result,
@@ -121,12 +124,22 @@ export async function submitResult(cart: Cartridge, result: GameResult): Promise
     result_id: newResultId(),
     cartridge: { title: m.title, kind: m.kind, scoring: m.scoring },
   };
-  await queue.enqueue({ ...envelope, queued_at: Date.now() });
+  try {
+    await queue.enqueue({ ...envelope, queued_at: Date.now() });
+  } catch {
+    notSaved = true;
+    await announcePending();
+    return;
+  }
   await announcePending();
   await flushQueue();
 }
 
 export function startSync(): void {
-  void flushQueue().then(refreshScoreboard);
-  addEventListener('online', () => void flushQueue().then(refreshScoreboard));
+  const sync = () => void flushQueue().then(refreshScoreboard);
+  sync();
+  addEventListener('online', sync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sync();
+  });
 }

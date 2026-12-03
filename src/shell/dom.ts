@@ -1,3 +1,5 @@
+import type { CartridgeScoring } from './contract';
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | EventListener | null | undefined>;
 
@@ -18,6 +20,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
+}
+
+/** BEST as shown: m:ss for a cartridge scored by time, the number otherwise. */
+export function formatBest(best: number | null | undefined, scoring: CartridgeScoring | undefined): string | number {
+  if (best === null || best === undefined) return '—';
+  if (scoring !== 'time') return best;
+  const s = Math.round(best);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';

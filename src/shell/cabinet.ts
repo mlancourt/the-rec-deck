@@ -29,11 +29,12 @@ export function renderCabinet(main: HTMLElement, id: string): () => void {
   main.replaceChildren(cabinet);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !prefs.reducedEffects) cabinet.classList.add('slot-in');
 
-  const today = centralToday();
   const ctx: CartridgeContext = {
     theme: readTheme(),
-    today,
-    seed: seedFor(m.id, today),
+    get today() {
+      return centralToday(); // read at report time, so a game finished after midnight files on the new day
+    },
+    seed: seedFor(m.id, centralToday()), // fixed per mount
     settings: { sound: prefs.sound, reducedEffects: prefs.reducedEffects },
     save: {
       read: <T>() => readJSON<T>(`save.${m.id}`),

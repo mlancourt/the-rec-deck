@@ -32,6 +32,7 @@ export interface ResultQueue {
 
 export function createQueue(store: QueueStore, send: () => Sender | null): ResultQueue {
   let inflight: Promise<FlushReport> | null = null;
+  let again = false; // a result arrived during a pass: run one more when it ends
 
   async function runFlush(): Promise<FlushReport> {
     const items = (await store.all()).sort((a, b) => a.queued_at - b.queued_at);
@@ -59,13 +60,25 @@ export function createQueue(store: QueueStore, send: () => Sender | null): Resul
     return report;
   }
 
+  async function drain(): Promise<FlushReport> {
+    let report = await runFlush();
+    while (again) {
+      again = false;
+      const next = await runFlush();
+      report = { sent: report.sent + next.sent, failed: report.failed + next.failed, remaining: next.remaining, lastBody: next.lastBody ?? report.lastBody };
+    }
+    return report;
+  }
+
   return {
     async enqueue(item) {
-      await store.put(item);
+      // One retry: a store whose connection just dropped opens a fresh one on the next call.
+      await store.put(item).catch(() => store.put(item));
+      if (inflight) again = true;
     },
     flush() {
       // Coalesce concurrent triggers (load + online + report) into one pass.
-      inflight ??= runFlush().finally(() => {
+      inflight ??= drain().finally(() => {
         inflight = null;
       });
       return inflight;
@@ -115,16 +128,24 @@ function tx<T>(db: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore
 
 export function idbStore(): QueueStore {
   let db: Promise<IDBDatabase> | null = null;
-  const get = () => (db ??= openDb());
+  // A failed open or transaction drops the connection, so the next call opens a fresh one.
+  async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    try {
+      return await tx(await (db ??= openDb()), mode, fn);
+    } catch (e) {
+      db = null;
+      throw e;
+    }
+  }
   return {
     async put(item) {
-      await tx(await get(), 'readwrite', (s) => s.put(item));
+      await run('readwrite', (s) => s.put(item));
     },
     async all() {
-      return tx(await get(), 'readonly', (s) => s.getAll() as IDBRequest<QueuedResult[]>);
+      return run('readonly', (s) => s.getAll() as IDBRequest<QueuedResult[]>);
     },
     async remove(id) {
-      await tx(await get(), 'readwrite', (s) => s.delete(id));
+      await run('readwrite', (s) => s.delete(id));
     },
   };
 }
