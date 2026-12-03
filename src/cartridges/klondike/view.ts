@@ -1,7 +1,7 @@
 // The table: one canvas in device pixels. Foundations across the top, seven columns, the rail along the bottom (K3).
 // It knows how cards look and move (K10, K11). It does not know the rules: the game tells it what the table is.
 
-import { glyph, PIPS, RANKS, RING } from './glyphs';
+import { BIG, bigPipCentre, FAN_DOWN, FAN_UP, fit, GAP, MARK_RING, paintBack, paintEmpty, paintFace } from './art';
 import { alpha, type Palette } from './palette';
 import { isRed, rankOf, suitOf, type From, type Table, type To } from './rules';
 
@@ -82,6 +82,7 @@ export class TableView {
   private sprites = new Map<number, Sprite>();
   private faces = new Map<number, HTMLCanvasElement>();
   private backImg: HTMLCanvasElement | null = null;
+  private empties = new Map<number, HTMLCanvasElement>();
   private drag: Drag | null = null;
   private batch = 0;
   private placeFired = 0;
@@ -101,7 +102,11 @@ export class TableView {
   private cw = 40;
   private ch = 56;
   private gap = 4;
-  private u = 2;
+  private u = 2; // the motion unit (shake, lift, drag shadow), as built
+  private k = 1; // one art pixel (C8)
+  private A = 20; // card size, art pixels
+  private B = 28;
+  private x0 = 4;
   private topY = 0;
   private tabY = 0;
   private railY = 0;
@@ -268,9 +273,14 @@ export class TableView {
     if (W === this.W && H === this.H) return;
     this.W = W;
     this.H = H;
-    this.gap = Math.max(2, Math.round(W / 110));
-    this.cw = Math.floor((W - 8 * this.gap) / 7);
-    this.ch = Math.round(this.cw * 1.4);
+    const f = fit(W);
+    this.k = f.k;
+    this.A = f.A;
+    this.B = f.B;
+    this.x0 = f.x0;
+    this.gap = GAP * f.k;
+    this.cw = f.A * f.k;
+    this.ch = f.B * f.k;
     this.u = Math.max(1, Math.floor(this.cw / 17));
     this.topY = this.gap;
     this.tabY = this.topY + this.ch + this.gap * 3;
@@ -281,6 +291,7 @@ export class TableView {
     this.canvas.style.height = `${H / dpr}px`;
     this.faces.clear();
     this.backImg = null;
+    this.empties.clear();
     if (this.table) {
       // land everything where it belongs at the new size
       this.places = this.place(this.table);
@@ -290,7 +301,7 @@ export class TableView {
   }
 
   private colX(i: number): number {
-    return this.gap + i * (this.cw + this.gap);
+    return this.x0 + i * (this.cw + this.gap);
   }
 
   private foundXY(s: number): [number, number] {
@@ -332,8 +343,8 @@ export class TableView {
     });
     const room = this.railY - this.gap * 2 - this.tabY;
     t.cols.forEach((col, i) => {
-      let fd = Math.round(this.ch * 0.1);
-      let fu = this.u * 9;
+      let fd = FAN_DOWN * this.k;
+      let fu = FAN_UP * this.k;
       const need = col.down.length * fd + Math.max(0, col.up.length - 1) * fu;
       if (this.ch + need > room && need > 0) {
         const k = (room - this.ch) / need;
@@ -412,7 +423,7 @@ export class TableView {
       const [lx] = this.foundXY(3);
       return x >= fx - this.gap && x < lx + this.cw + this.gap ? { t: 'found' } : null;
     }
-    const i = Math.max(0, Math.min(6, Math.floor((x - this.gap / 2) / (this.cw + this.gap))));
+    const i = Math.max(0, Math.min(6, Math.floor((x - this.colX(0) + this.gap / 2) / (this.cw + this.gap))));
     return { t: 'col', i };
   }
 
@@ -503,75 +514,66 @@ export class TableView {
 
   // ---- drawing ----
 
-  private shape(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-    g.fillRect(x + r, y, w - 2 * r, h);
-    g.fillRect(x, y + r, w, h - 2 * r);
+  /** Tone indices from the art module, as a canvas at one art pixel = k device pixels. */
+  private paint(t: Uint8Array, tones: string[]): HTMLCanvasElement {
+    const { A, B, k } = this;
+    const cv = document.createElement('canvas');
+    cv.width = A * k;
+    cv.height = B * k;
+    const g = cv.getContext('2d');
+    if (g) {
+      for (let y = 0; y < B; y++) {
+        let x = 0;
+        while (x < A) {
+          const v = t[y * A + x] ?? 0;
+          let e = x + 1;
+          while (e < A && t[y * A + e] === v) e++;
+          if (v) {
+            g.fillStyle = tones[v] ?? '';
+            g.fillRect(x * k, y * k, (e - x) * k, k);
+          }
+          x = e;
+        }
+      }
+    }
+    return cv;
   }
 
   private face(c: number): HTMLCanvasElement {
     const got = this.faces.get(c);
     if (got) return got;
-    const { cw, ch, u } = this;
-    const cv = document.createElement('canvas');
-    cv.width = cw;
-    cv.height = ch;
-    const g = cv.getContext('2d');
-    if (g) {
-      const b = Math.max(1, Math.round(u / 2));
-      g.fillStyle = this.pal.faceLine;
-      this.shape(g, 0, 0, cw, ch, u);
-      g.fillStyle = this.pal.face;
-      this.shape(g, b, b, cw - 2 * b, ch - 2 * b, u);
-      g.fillStyle = isRed(c) ? this.pal.red : this.pal.black;
-      glyph(g, RANKS[rankOf(c)] ?? [], u + b, u + b, u);
-      const pip = PIPS[suitOf(c)] ?? [];
-      glyph(g, pip, cw - b - u - 7 * u, u + b, u);
-      const strip = 9 * u + b;
-      const big = Math.max(u, Math.floor(Math.min(cw - 4 * u, ch - strip - 3 * u) / 7));
-      glyph(g, pip, Math.round((cw - 7 * big) / 2), Math.round(strip + (ch - strip - b - 7 * big) / 2), big);
-    }
+    const cv = this.paint(paintFace(c, this.A, this.B), this.pal.card[isRed(c) ? 1 : 0]);
     this.faces.set(c, cv);
     return cv;
   }
 
   private back(): HTMLCanvasElement {
-    if (this.backImg) return this.backImg;
-    const { cw, ch, u } = this;
-    const cv = document.createElement('canvas');
-    cv.width = cw;
-    cv.height = ch;
-    const g = cv.getContext('2d');
-    if (g) {
-      const b = Math.max(1, Math.round(u / 2));
-      g.fillStyle = this.pal.faceLine;
-      this.shape(g, 0, 0, cw, ch, u);
-      g.fillStyle = this.pal.back;
-      this.shape(g, b, b, cw - 2 * b, ch - 2 * b, u);
-      // the matte hairline pattern: a fine diagonal lattice inside a margin
-      const m = u * 2;
-      const step = u * 3;
-      const lw = Math.max(1, Math.floor(u / 3));
-      g.fillStyle = this.pal.backLine;
-      for (let y = m; y < ch - m; y += lw) {
-        for (let x = m; x < cw - m; x += lw) {
-          const i = x - m + (y - m);
-          const j = x - m - (y - m) + ch * 4;
-          if (i % step < lw || j % step < lw) g.fillRect(x, y, lw, lw);
-        }
-      }
-    }
-    this.backImg = cv;
-    return cv;
+    if (!this.backImg) this.backImg = this.paint(paintBack(this.A, this.B), this.pal.card[0]);
+    return this.backImg;
   }
 
-  private outline(x: number, y: number, w: number, h: number, c: string): void {
+  /** An empty place: its rim, and a foundation's faint pip or the stock's ring. */
+  private empty(x: number, y: number, mark = -1): void {
+    let cv = this.empties.get(mark);
+    if (!cv) {
+      cv = this.paint(paintEmpty(this.A, this.B, mark), this.pal.card[0]);
+      this.empties.set(mark, cv);
+    }
+    this.g.drawImage(cv, x, y);
+  }
+
+  /** A raised panel on the art grid: lighter top and left, darker bottom and right, corners cut. */
+  private bevel(x: number, y: number, w: number, h: number, [hi, fill, lo]: readonly string[]): void {
     const g = this.g;
-    const b = Math.max(1, Math.round(this.u / 2));
-    g.fillStyle = c;
-    g.fillRect(x + this.u, y, w - 2 * this.u, b);
-    g.fillRect(x + this.u, y + h - b, w - 2 * this.u, b);
-    g.fillRect(x, y + this.u, b, h - 2 * this.u);
-    g.fillRect(x + w - b, y + this.u, b, h - 2 * this.u);
+    const k = this.k;
+    g.fillStyle = fill ?? '';
+    g.fillRect(x + k, y + k, w - 2 * k, h - 2 * k);
+    g.fillStyle = hi ?? '';
+    g.fillRect(x + k, y, w - 2 * k, k);
+    g.fillRect(x, y + k, k, h - 2 * k);
+    g.fillStyle = lo ?? '';
+    g.fillRect(x + k, y + h - k, w - 2 * k, k);
+    g.fillRect(x + w - k, y + k, k, h - 2 * k);
   }
 
   private drawCard(c: number, p: Place, o: { sx?: number; sy?: number; lift?: number; dx?: number } = {}): void {
@@ -591,35 +593,29 @@ export class TableView {
     const g = this.g;
     const pal = this.pal;
     const t = this.table;
-    const { cw, ch, u, W, H } = this;
+    const { u, k, W, H } = this;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, W, H);
 
-    // the rail
+    // the rail, with a two-row bevel along its top (C10)
     g.fillStyle = pal.rail;
     g.fillRect(0, this.railY, W, H - this.railY);
-    g.fillStyle = pal.railLine;
-    g.fillRect(0, this.railY, W, Math.max(1, Math.round(u / 2)));
+    g.fillStyle = pal.railHi;
+    g.fillRect(0, this.railY, W, k);
+    g.fillStyle = pal.railLo;
+    g.fillRect(0, this.railY + k, W, k);
 
     // empty places
     for (let s = 0; s < 4; s++) {
       const [fx, fy] = this.foundXY(s);
-      this.outline(fx, fy, cw, ch, pal.slot);
-      g.fillStyle = pal.slotPip;
-      const k = Math.max(u, Math.floor(cw / 14));
-      glyph(g, PIPS[s] ?? [], Math.round(fx + (cw - 7 * k) / 2), Math.round(fy + (ch - 7 * k) / 2), k);
+      this.empty(fx, fy, s);
     }
-    for (let i = 0; i < 7; i++) this.outline(this.colX(i), this.tabY, cw, ch, pal.slot);
+    for (let i = 0; i < 7; i++) this.empty(this.colX(i), this.tabY);
     const [sx, sy] = this.stockXY();
-    this.outline(sx, sy, cw, ch, pal.slot);
-    if (t && !t.stock.length && t.waste.length) {
-      g.fillStyle = pal.faint;
-      const k = Math.max(u, Math.floor(cw / 12));
-      glyph(g, RING, Math.round(sx + (cw - 7 * k) / 2), Math.round(sy + (ch - 7 * k) / 2), k);
-    }
+    this.empty(sx, sy, t && !t.stock.length && t.waste.length ? MARK_RING : -1);
     const [wx, wy] = this.wasteXY();
-    this.outline(wx, wy, cw, ch, pal.slot);
+    this.empty(wx, wy);
     this.drawHud();
 
     // cards: still ones by depth, then moving ones, then the drag
@@ -641,16 +637,20 @@ export class TableView {
     for (const [c, sp] of moving) this.drawMoving(c, sp, now);
     if (d) for (const c of d.cards) this.drawCard(c, this.current(c, now), { sx: 1.04, sy: 1.04, lift: u * 2 });
 
-    // a pile that just took a card: its pip pulses in the accent, once
+    // a pile that just took a card: its big pip pulses in the accent, once (C11)
+    const [pcx, pcy] = bigPipCentre(this.A, this.B);
     for (let s = 0; s < 4; s++) {
       const q = (now - (this.pulse[s] ?? -1e9)) / 280;
       if (q < 0 || q >= 1) continue;
       const [fx, fy] = this.foundXY(s);
-      const strip = 9 * u;
-      const big = Math.max(u, Math.floor(Math.min(cw - 4 * u, ch - strip - 3 * u) / 7));
-      const k = Math.max(1, Math.round(big * (1 + 0.25 * Math.sin(Math.PI * q))));
-      g.fillStyle = alpha(pal.red, 1 - q * 0.6);
-      glyph(g, PIPS[s] ?? [], Math.round(fx + (cw - 7 * k) / 2), Math.round(fy + strip + (ch - strip - 7 * k) / 2), k);
+      const pk = Math.max(1, Math.round(k * (1 + 0.25 * Math.sin(Math.PI * q))));
+      const pip = BIG[s] ?? [];
+      const ox = Math.round(fx + pcx * k - (pip.length * pk) / 2);
+      const oy = Math.round(fy + pcy * k - (pip.length * pk) / 2);
+      g.fillStyle = alpha(pal.accent, 1 - q * 0.6);
+      pip.forEach((row, j) => {
+        for (let i = 0; i < row.length; i++) if (row.charAt(i) !== '.') g.fillRect(ox + i * pk, oy + j * pk, pk, pk);
+      });
     }
 
     if (this.bandAt >= 0) this.marquee(now);
@@ -697,7 +697,7 @@ export class TableView {
     row('TIME', hud.time, Math.round(y + ch * 0.32));
     row('MOVES', String(hud.moves), Math.round(y + ch * 0.68));
     const [ux, uy, uw, uh] = this.undoRect();
-    this.outline(ux, uy, uw, uh, hud.canUndo ? pal.label : pal.slot);
+    this.bevel(ux, uy, uw, uh, hud.canUndo ? pal.undo : pal.undoOff);
     g.textAlign = 'center';
     g.fillStyle = hud.canUndo ? pal.value : pal.faint;
     g.font = `${Math.max(6, Math.round(cw * 0.2))}px ${pal.fontPixel}`;
@@ -707,12 +707,12 @@ export class TableView {
   /** The cartridge's own marquee along the top edge: the piles drain into it, then it fires. */
   private marquee(now: number): void {
     const g = this.g;
-    const { W, u, ch } = this;
+    const { W, k, ch } = this;
     const h = Math.round(ch * 0.62);
-    const b = Math.max(1, Math.round(u / 2));
+    const b = k;
     g.fillStyle = this.pal.bg;
     g.fillRect(0, 0, W, h);
-    g.fillStyle = this.pal.red;
+    g.fillStyle = this.pal.accent;
     g.fillRect(0, h - b, W, b);
     if (this.wordAt < 0 || now < this.wordAt) return;
     g.fillRect(0, 0, W, b);

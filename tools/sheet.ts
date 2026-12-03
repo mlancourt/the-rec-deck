@@ -1,5 +1,6 @@
-// The chess contact sheet (G17): the art as the phone will show it, before anyone else sees it.
-// Writes sheet/chess.png (gitignored) and prints G6's four contrast numbers; exits non-zero if one fails.
+// The contact sheets (chess G17, Klondike C13): the art as the phone will show it, before anyone else sees it.
+// Writes sheet/chess.png and sheet/klondike.png (gitignored) and prints chess G6's four contrast numbers, then
+// Klondike C6's six; exits non-zero if one of the ten fails.
 // Pure Node: token values are read from the :root block of src/shell/styles.css. Run: npm run sheet
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -155,6 +156,212 @@ const checks: [string, number, number][] = [
 console.log(`most-used tone: ${top}`);
 let ok = true;
 for (const [name, v, floor] of checks) {
+  const pass = v >= floor;
+  ok &&= pass;
+  console.log(`${name} ${v.toFixed(2)} : 1  (floor ${floor})  ${pass ? 'ok' : 'FAIL'}`);
+}
+
+// ==== Klondike (C13) ====
+const kart = await import('../src/cartridges/klondike/art.ts');
+const kpal = (await import('../src/cartridges/klondike/palette.ts')).buildPalette(vars as unknown as Parameters<typeof buildPalette>[0]);
+const { isRed } = await import('../src/cartridges/klondike/rules.ts');
+type KTable = import('../src/cartridges/klondike/rules.ts').Table;
+
+const KW = 2241;
+const KH = 4000;
+const kpx = Buffer.alloc(KW * KH * 3);
+const krect = (x: number, y: number, w: number, h: number, c: string) => {
+  const [r, g, b] = parse(c);
+  for (let j = Math.max(0, y); j < Math.min(KH, y + h); j++)
+    for (let i = Math.max(0, x); i < Math.min(KW, x + w); i++) {
+      const o = (j * KW + i) * 3;
+      kpx[o] = r;
+      kpx[o + 1] = g;
+      kpx[o + 2] = b;
+    }
+};
+krect(0, 0, KW, KH, kpal.bg);
+
+/** Tone indices on the sheet at k pixels per art pixel; tone 0 is left as it is. */
+const tiles = (t: Uint8Array, A: number, tones: string[], x: number, y: number, k: number) => {
+  for (let i = 0; i < t.length; i++) {
+    const v = t[i] ?? 0;
+    if (v) krect(x + (i % A) * k, y + Math.floor(i / A) * k, k, k, tones[v] ?? '');
+  }
+};
+const flat = (g: readonly string[], x: number, y: number, k: number) =>
+  g.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) if (row.charAt(i) !== '.') krect(x + i * k, y + j * k, k, k, kpal.value);
+  });
+const inkOf = (c: number) => kpal.card[isRed(c) ? 1 : 0] as string[];
+const cardAt = (c: number | null, A: number, B: number, x: number, y: number, k: number) =>
+  c === null ? tiles(kart.paintBack(A, B), A, kpal.card[0], x, y, k) : tiles(kart.paintFace(c, A, B), A, inkOf(c), x, y, k);
+
+let ky = M;
+// (a) every grid as a flat one-tone silhouette, at 1x, then at 4x
+const grids: string[][] = [
+  ...Array.from({ length: 13 }, (_, i) => kart.RANKS[i + 1] ?? []),
+  ...kart.PIPS,
+  ...kart.BIG,
+  kart.EMBLEMS[11],
+  kart.EMBLEMS[12],
+  kart.EMBLEMS[13],
+];
+let kx = M;
+for (const g of grids) {
+  flat(g, kx, ky, 1);
+  kx += (g[0]?.length ?? 0) + 12;
+}
+ky += 23 + 24;
+kx = M;
+for (const g of grids) {
+  flat(g, kx, ky + (23 - g.length) * 2, 4);
+  kx += (g[0]?.length ?? 0) * 4 + 16;
+}
+ky += 23 * 4 + 48;
+
+// (b) the strip test, 4x, A = 32: four fanned columns, king down to ace, 16 art pixels of each showing
+{
+  const k = 4;
+  const A = 32;
+  const B = Math.round(A * 1.4);
+  const colW = A * k + 2 * kart.GAP * k;
+  krect(M - 16, ky - 16, 4 * colW + 32, (12 * kart.FAN_UP + B) * k + 32, kpal.table);
+  for (let s = 0; s < 4; s++)
+    for (let r = 13; r >= 1; r--) cardAt(s * 13 + r - 1, A, B, M + s * colW, ky + (13 - r) * kart.FAN_UP * k, k);
+  ky += (12 * kart.FAN_UP + B) * k + 64;
+}
+
+// (c) whole cards, 4x, A = 32: ace, 7, 10, J, Q, K of each suit, then the back, an empty place, an empty foundation
+{
+  const k = 4;
+  const A = 32;
+  const B = Math.round(A * 1.4);
+  const step = A * k + 16;
+  krect(M - 16, ky - 16, 8 * step + 16, 4 * (B * k + 16) + 16, kpal.table);
+  [0, 1, 2, 3].forEach((s, row) =>
+    [1, 7, 10, 11, 12, 13].forEach((r, i) => cardAt(s * 13 + r - 1, A, B, M + i * step, ky + row * (B * k + 16), k)),
+  );
+  const x = M + 6 * step + 64;
+  krect(x - 16, ky - 16, 2 * step + 16, 4 * (B * k + 16) + 16, kpal.table);
+  cardAt(null, A, B, x, ky, k);
+  tiles(kart.paintEmpty(A, B), A, kpal.card[0], x + step, ky, k);
+  tiles(kart.paintEmpty(A, B, 1), A, kpal.card[0], x, ky + B * k + 16, k);
+  tiles(kart.paintEmpty(A, B, kart.MARK_RING), A, kpal.card[0], x + step, ky + B * k + 16, k);
+  // a face-down strip beside a face-up one: a column of backs, then faces
+  const by = ky + 2 * (B * k + 16);
+  for (let i = 0; i < 4; i++) cardAt(null, A, B, x, by + i * kart.FAN_DOWN * k, k);
+  cardAt(13 + 8, A, B, x, by + 4 * kart.FAN_DOWN * k, k);
+  for (let i = 0; i < 4; i++) cardAt(i === 3 ? 39 + 4 : null, A, B, x + step, by + i * kart.FAN_DOWN * k, k);
+  ky += 4 * (B * k + 16) + 48;
+}
+
+// (d) the phone view in device pixels: one mid-game table at W = 975 (the 375 iPhone) and W = 1170 (the 440)
+const card = (rank: number, suit: number) => suit * 13 + rank - 1;
+const mid: KTable = (() => {
+  const found = [3, 0, 5, 0];
+  const run = [card(13, 3), card(12, 1), card(11, 0), card(10, 1), card(9, 3), card(8, 1), card(7, 0), card(6, 1), card(5, 3), card(4, 1)];
+  const used = new Set(run);
+  found.forEach((n, s) => {
+    for (let r = 0; r < n; r++) used.add(s * 13 + r);
+  });
+  const rest = Array.from({ length: 52 }, (_, c) => c).filter((c) => !used.has(c));
+  const take = (n: number) => rest.splice(0, n);
+  const ups = [1, 1, 2, 0, 1, 2, 1];
+  const cols = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ down: take(i), up: i === 3 ? run : take(ups[i] ?? 0) }));
+  const waste = take(3);
+  return { stock: rest, waste, found, cols };
+})();
+const phone = (W: number, x: number, y: number) => {
+  const H = Math.round(W * 1.25);
+  const { k, A, B, x0 } = kart.fit(W);
+  const cw = A * k;
+  const ch = B * k;
+  const gap = kart.GAP * k;
+  krect(x, y, W, H, kpal.table);
+  const topY = gap;
+  const tabY = topY + ch + gap * 3;
+  const railY = H - ch - gap * 3;
+  const colX = (i: number) => x + x0 + i * (cw + gap);
+  krect(x, y + railY, W, H - railY, kpal.rail);
+  krect(x, y + railY, W, k, kpal.railHi);
+  krect(x, y + railY + k, W, k, kpal.railLo);
+  const empty = (ex: number, ey: number, mark = -1) => tiles(kart.paintEmpty(A, B, mark), A, kpal.card[0], ex, ey, k);
+  const fx = (s: number) => x + Math.round((W - (4 * cw + 3 * gap)) / 2) + s * (cw + gap);
+  for (let s = 0; s < 4; s++) {
+    empty(fx(s), y + topY, s);
+    const n = mid.found[s] ?? 0;
+    if (n) cardAt(s * 13 + n - 1, A, B, fx(s), y + topY, k);
+  }
+  const ry = y + railY + gap * 2;
+  empty(colX(0), ry);
+  cardAt(null, A, B, colX(0), ry, k);
+  empty(colX(1), ry);
+  cardAt(mid.waste[mid.waste.length - 1] ?? 0, A, B, colX(1), ry, k);
+  // UNDO, lit: lighter top and left, darker bottom and right, corners cut
+  const ux = colX(5);
+  const uw = colX(6) + cw - ux;
+  const [hi, fill, lo] = kpal.undo;
+  krect(ux + k, ry + k, uw - 2 * k, ch - 2 * k, fill);
+  krect(ux + k, ry, uw - 2 * k, k, hi);
+  krect(ux, ry + k, k, ch - 2 * k, hi);
+  krect(ux + k, ry + ch - k, uw - 2 * k, k, lo);
+  krect(ux + uw - k, ry + k, k, ch - 2 * k, lo);
+  const room = railY - gap * 2 - tabY;
+  mid.cols.forEach((col, i) => {
+    empty(colX(i), y + tabY);
+    let fd = kart.FAN_DOWN * k;
+    let fu = kart.FAN_UP * k;
+    const need = col.down.length * fd + Math.max(0, col.up.length - 1) * fu;
+    if (ch + need > room && need > 0) {
+      const q = (room - ch) / need;
+      fd *= q;
+      fu *= q;
+    }
+    let yy = tabY;
+    for (const c of col.down) {
+      cardAt(null, A, B, colX(i), y + Math.round(yy), k);
+      yy += fd;
+    }
+    for (const c of col.up) {
+      cardAt(c, A, B, colX(i), y + Math.round(yy), k);
+      yy += fu;
+    }
+  });
+  return H;
+};
+const h975 = phone(975, M, ky);
+const h1170 = phone(1170, M + 975 + M, ky);
+ky += Math.max(h975, h1170) + 48;
+
+// (e) swatches: face tones, both ink ramps, the steel ramp, the table, the rail
+[kpal.face, kpal.black, kpal.red, kpal.steel, [kpal.table, kpal.rail, kpal.railHi]].forEach((row, r) =>
+  row.forEach((c, i) => {
+    krect(M + i * 72 - 4, ky + r * 72 - 4, 72, 72, kpal.table);
+    krect(M + i * 72, ky + r * 72, 64, 64, c);
+  }),
+);
+ky += 5 * 72 - 8 + M;
+
+const kraw = Buffer.alloc((KW * 3 + 1) * ky);
+for (let j = 0; j < ky; j++) kpx.copy(kraw, j * (KW * 3 + 1) + 1, j * KW * 3, (j + 1) * KW * 3);
+writeFileSync(join(root, 'sheet/klondike.png'), png(KW, ky, kraw));
+console.log(`wrote sheet/klondike.png (${KW}x${ky})`);
+
+// ---- C6: the card floors ----
+const kface = kpal.face[1] ?? '';
+const blk = kpal.black[2] ?? '';
+const red = kpal.red[2] ?? '';
+const kback = kpal.steel[2] ?? '';
+const kchecks: [string, number, number][] = [
+  ['face vs table        ', contrast(kface, kpal.table), 8],
+  ['black ink vs face    ', contrast(blk, kface), 8],
+  ['red ink vs face      ', contrast(red, kface), 4.5],
+  ['red ink vs black ink ', contrast(red, blk), 2.3],
+  ['back vs face         ', contrast(kback, kface), 2.2],
+  ['back vs table        ', contrast(kback, kpal.table), 3.5],
+];
+for (const [name, v, floor] of kchecks) {
   const pass = v >= floor;
   ok &&= pass;
   console.log(`${name} ${v.toFixed(2)} : 1  (floor ${floor})  ${pass ? 'ok' : 'FAIL'}`);

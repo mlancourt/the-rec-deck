@@ -10,10 +10,10 @@ import { makeSfx } from './sfx';
 import { TableView, type ViewHooks } from './view';
 
 const CSS = `
-.kl{position:relative;display:flex;flex-direction:column;align-items:center;padding:10px 8px 12px;
+.kl{position:relative;display:flex;flex-direction:column;align-items:center;padding:10px 0 12px;
   color:var(--t);font-family:var(--fb);font-size:14px;line-height:1.4;-webkit-user-select:none;user-select:none}
 .kl .px{font-family:var(--fp);letter-spacing:.04em}
-.kl-head{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.kl-head{width:100%;max-width:520px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .kl-deal{font-size:10px;color:var(--td)}
 .kl-btn{font:inherit;font-size:12px;font-weight:600;letter-spacing:.06em;padding:8px 11px;border-radius:var(--r);
   border:1px solid var(--ln);background:var(--chip);color:var(--t);cursor:pointer}
