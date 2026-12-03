@@ -15,6 +15,8 @@ import { tripwire, type MoveInput } from './tripwire';
 const ENGINE_URL = `${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`;
 const PLAYER = 'MAT';
 const THINK_MS = 550;
+/** Wins against the top unlocked opponent before the next one opens. */
+const CLIMB = 3;
 
 interface Current {
   rung: number;
@@ -250,7 +252,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
 
   function ladder(): void {
     clear();
-    view.append(el('h2', 'rdc-h px', 'THE LADDER'), el('p', 'rdc-sub', 'Beat an opponent to unlock the next.'));
+    view.append(el('h2', 'rdc-h px', 'THE LADDER'), el('p', 'rdc-sub', `Beat an opponent ${CLIMB} times to unlock the next.`));
     const cur = save.current;
     if (cur) {
       const name = LADDER[cur.rung]?.name ?? '';
@@ -547,11 +549,10 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
         },
       });
       save.games[cur.rung] = (save.games[cur.rung] ?? 0) + 1;
-      const climbed = outcome === 'win' && cur.rung === save.unlocked && cur.rung < LADDER.length - 1;
-      if (outcome === 'win') {
-        save.wins[cur.rung] = (save.wins[cur.rung] ?? 0) + 1;
-        if (climbed) save.unlocked = cur.rung + 1;
-      }
+      if (outcome === 'win') save.wins[cur.rung] = (save.wins[cur.rung] ?? 0) + 1;
+      const atTop = cur.rung === save.unlocked && cur.rung < LADDER.length - 1;
+      const climbed = outcome === 'win' && atTop && (save.wins[cur.rung] ?? 0) >= CLIMB;
+      if (climbed) save.unlocked = cur.rung + 1;
       save.current = null;
       write();
       hud(word);
@@ -573,8 +574,10 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
           ? `Unlocked: ${next.name}.`
           : outcome === 'win' && !next
             ? 'Top of the ladder.'
-            : outcome === 'win'
-              ? `${bot.name} is beaten.`
+            : outcome === 'win' && final.rung === save.unlocked
+              ? `${bot.name} is beaten. ${save.wins[final.rung] ?? 0} of ${CLIMB} to unlock ${next?.name ?? ''}.`
+              : outcome === 'win'
+                ? `${bot.name} is beaten.`
               : `${bot.name} holds the rung.`;
       panel.replaceChildren(
         head,

@@ -32,6 +32,8 @@ export interface Bot {
   noise: number;
   /** Chance of not seeing its own forced mate. */
   missMate: number;
+  /** Chance, on a normal move, of not seeing that it can take a piece. */
+  blind: number;
   style(c: Cand, ply: number): number;
 }
 
@@ -43,11 +45,12 @@ export const LADDER: Bot[] = [
     tripwire: true,
     depth: 6,
     multipv: 10,
-    blunder: 0.38,
+    blunder: 0.55,
     window: [120, 900],
     slack: 150,
     noise: 80,
-    missMate: 0.5,
+    missMate: 0.7,
+    blind: 0.5,
     style: () => 0,
   },
   {
@@ -57,11 +60,12 @@ export const LADDER: Bot[] = [
     tripwire: true,
     depth: 6,
     multipv: 10,
-    blunder: 0.22,
+    blunder: 0.35,
     window: [100, 500],
     slack: 220,
     noise: 40,
-    missMate: 0.25,
+    missMate: 0.4,
+    blind: 0.25,
     style: (c) => (c.captured ? 60 * WORTH[c.captured] : 0),
   },
   {
@@ -71,11 +75,12 @@ export const LADDER: Bot[] = [
     tripwire: true,
     depth: 7,
     multipv: 8,
-    blunder: 0.14,
+    blunder: 0.22,
     window: [90, 350],
     slack: 160,
     noise: 30,
-    missMate: 0.1,
+    missMate: 0.2,
+    blind: 0.1,
     style: (c, ply) => (c.piece === 'q' && ply < 16 ? 110 : 0) + (c.check ? 90 : 0),
   },
   {
@@ -90,6 +95,7 @@ export const LADDER: Bot[] = [
     slack: 60,
     noise: 15,
     missMate: 0,
+    blind: 0,
     style: (c) => (c.castle ? 120 : 0) + (c.captured && WORTH[c.captured] === WORTH[c.piece] ? 40 : 0),
   },
   {
@@ -105,6 +111,7 @@ export const LADDER: Bot[] = [
     slack: 0,
     noise: 0,
     missMate: 0,
+    blind: 0,
     style: () => 0,
   },
 ];
@@ -146,7 +153,11 @@ export function choose(bot: Bot, cands: Cand[], ply: number, rnd: () => number):
   if (rnd() < bot.blunder) {
     const pool = cands.filter((c) => loss(c) >= bot.window[0] && loss(c) <= bot.window[1]);
     if (pool.length) return top(pool, (c) => taste.get(c) ?? 0);
+    // A quiet position has nothing in the window: take the worst move that is not past it.
+    return top(cands.filter((c) => loss(c) <= bot.window[1]), loss);
   }
-  const sane = cands.filter((c) => loss(c) <= bot.slack);
+  let sane = cands.filter((c) => loss(c) <= bot.slack);
+  const quiet = sane.filter((c) => !c.captured || WORTH[c.captured] < 3);
+  if (quiet.length && quiet.length < sane.length && rnd() < bot.blind) sane = quiet;
   return top(sane.length ? sane : [best], (c) => (taste.get(c) ?? 0) - loss(c));
 }

@@ -48,6 +48,20 @@ describe('the ladder', () => {
     expect(choose(hotshot, cands, 30, script(0.5, 0.5, 0.99))?.uci).toBe('develop');
   });
 
+  it('on a blunder with nothing in its window, plays its worst move short of the ceiling', () => {
+    const hotshot = { ...bot(2), noise: 0 };
+    const cands = [cand('best', 50), cand('soft', 0), cand('disaster', -900)];
+    expect(choose(hotshot, cands, 30, script(0.5, 0.5, 0.5, 0))?.uci).toBe('soft');
+  });
+
+  it('misses a piece it could take when it is blind, and takes it when it is not', () => {
+    const deckhand = { ...bot(0), noise: 0 };
+    const cands = [cand('take', 300, { captured: 'n' }), cand('quiet', 200), cand('pawn', 190, { captured: 'p' })];
+    // noise draws (3), the blunder roll, then the blind roll
+    expect(choose(deckhand, cands, 10, script(0.5, 0.5, 0.5, 0.99, 0))?.uci).toBe('quiet');
+    expect(choose(deckhand, cands, 10, script(0.5, 0.5, 0.5, 0.99, 0.99))?.uci).toBe('take');
+  });
+
   it('takes a forced mate unless it fails to see it', () => {
     const cands = [cand('mate', 9990), cand('other', 0)];
     expect(choose(bot(3), cands, 20, script(0.5))?.uci).toBe('mate');
