@@ -346,6 +346,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     let interactive = false;
     let busy = false;
     let over = false;
+    let said = ''; // the status text before any ENGINE OFF suffix
     let clock = performance.now();
     const elapsed = () => cur.elapsed + (performance.now() - clock) / 1000;
     const log = () => chess.history({ verbose: true });
@@ -393,7 +394,8 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     }
 
     function hud(text: string, blink = false): void {
-      status.textContent = text;
+      said = text;
+      status.textContent = eng.live ? text : `${text} · ENGINE OFF`;
       status.classList.toggle('rdc-blink', blink);
       coins.replaceChildren();
       for (let i = 0; i < bot.coins; i++) coins.append(el('i', `rdc-coin${i < cur.coins ? '' : ' spent'}`));
@@ -412,7 +414,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     }
 
     function turn(): void {
-      if (gen !== my) return;
+      if (gen !== my || over) return;
       if (chess.isGameOver()) return finish();
       if (chess.turn() === me) {
         interactive = true;
@@ -425,6 +427,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     }
 
     function commit(mv: MoveInput, drop?: Drop): void {
+      if (over) return; // a finished game never moves, saves or reports again
       let m: Move;
       try {
         m = chess.move(mv);
@@ -435,7 +438,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
       interactive = false;
       busy = true;
       persist();
-      hud(status.textContent ?? '');
+      hud(said);
       b.animate(fxOf(m, drop), () => {
         if (gen !== my) return;
         busy = false;
@@ -485,7 +488,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
       const fen = chess.fen();
       const ply = chess.history().length;
       const [a] = await Promise.all([eng.analyse(fen, { depth: bot.depth, multipv: bot.multipv, elo: bot.elo }), sleep(THINK_MS)]);
-      if (gen !== my || chess.fen() !== fen) return;
+      if (gen !== my || over || chess.fen() !== fen) return;
       let uci = a.best;
       if (!bot.elo) uci = choose(bot, toCands(fen, a.lines), ply, Math.random)?.uci ?? a.best;
       const legal = chess.moves({ verbose: true });
@@ -546,6 +549,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
           plies: sans.length,
           coins_used: cur.used,
           ending: word.toLowerCase(),
+          engine: eng.live ? 'stockfish' : 'fallback',
         },
       });
       save.games[cur.rung] = (save.games[cur.rung] ?? 0) + 1;

@@ -11,7 +11,7 @@ export const manifest: CartridgeManifest = {
   icon: '♞',
   kind: 'session',
   scoring: 'winloss',
-  version: '1.2.0',
+  version: '1.2.1',
 };
 
 export function mount(el: HTMLElement, ctx: CartridgeContext): () => void {
