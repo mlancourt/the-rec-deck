@@ -57,4 +57,4 @@ The spec is the whole job. Write the smallest diff that does it.
 - The POST body is the `GameResult` + `result_id` + `cartridge: { title, kind, scoring }` (the Worker needs kind/scoring for dailies and "best").
 
 ## Commands
-`npm run dev` · `npm run dev:mock` · `npm test` · `npm run build` · `npm run typecheck` · `npm run icons` · `npm run dev:worker` · `npm run seed:mock` · `npm run deploy:worker`
+`npm run dev` · `npm run dev:mock` · `npm test` · `npm run build` · `npm run typecheck` · `npm run icons` · `npm run deals` · `npm run dev:worker` · `npm run seed:mock` · `npm run deploy:worker`
