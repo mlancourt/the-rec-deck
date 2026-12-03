@@ -143,7 +143,7 @@ const CSS = `
 .rdc-coins{display:flex;gap:5px;align-items:center}
 .rdc-coin{width:11px;height:11px;background:var(--a);box-shadow:inset -2px -2px 0 rgba(0,0,0,.35)}
 .rdc-coin.spent{background:none;box-shadow:inset 0 0 0 1px var(--ln)}
-.rdc-stage{width:100%;line-height:0}
+.rdc-stage{width:calc(100% + 20px);margin:0 -10px;line-height:0}
 .rdc-panel{width:100%;max-width:var(--bw,560px);display:flex;flex-direction:column;align-items:center;gap:10px}
 .rdc-big{font-size:18px;margin-top:4px}
 .rdc-win{color:var(--good)}.rdc-loss{color:var(--bad)}

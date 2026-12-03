@@ -2,8 +2,9 @@
 // It knows how chess looks and moves. It does not know the rules; the game tells it what is legal.
 
 import type { Color, PieceSymbol, Square } from 'chess.js';
+import { N, texture } from './art';
 import { alpha, type Palette } from './palette';
-import { N, type SpriteSet } from './sprites';
+import type { SpriteSet } from './sprites';
 
 export interface Pc {
   color: Color;
@@ -89,9 +90,9 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 const easeIn = (t: number) => t * t * t;
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
-// A fixed scramble of the 256 sprite cells, for the promotion morph.
-const SCRAMBLE = new Float32Array(N * N);
-for (let i = 0; i < N * N; i++) SCRAMBLE[i] = ((i * 7919 + 104729) % 256) / 256;
+// A fixed scramble of the N*N sprite cells, for the promotion morph: thresholds spread evenly over 0..1.
+export const SCRAMBLE = new Float32Array(N * N);
+for (let i = 0; i < N * N; i++) SCRAMBLE[i] = ((i * 7919 + 104729) % (N * N)) / (N * N);
 
 export class BoardView {
   readonly canvas: HTMLCanvasElement;
@@ -100,6 +101,7 @@ export class BoardView {
   private pieces = new Map<string, Pc>();
   private tray: { w: TrayPc[]; b: TrayPc[] } = { w: [], b: [] };
   private sel: Square | null = null;
+  private selAt = 0;
   private targets: Target[] = [];
   private drag: { sq: Square; x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   private last: [Square, Square] | null = null;
@@ -122,6 +124,8 @@ export class BoardView {
   private scale = 2;
   private trayScale = 1;
   private ro: ResizeObserver;
+  /** The 64 textured squares, drawn once per layout and blitted each frame. Never attached. */
+  private surface = document.createElement('canvas');
 
   constructor(
     private host: HTMLElement,
@@ -282,8 +286,9 @@ export class BoardView {
     this.sq = sq;
     this.trayH = trayH;
     this.oy = trayH;
-    this.scale = Math.max(1, Math.floor((sq * 0.92) / N));
-    this.trayScale = Math.max(1, Math.floor((trayH * 0.9) / N));
+    this.scale = Math.max(1, Math.floor(sq / N));
+    this.trayScale = Math.max(1, Math.floor(trayH / N));
+    this.paintSurface();
     this.canvas.width = sq * 8;
     this.canvas.height = sq * 8 + trayH * 2;
     this.canvas.style.width = `${(sq * 8) / dpr}px`;
@@ -291,6 +296,26 @@ export class BoardView {
     (this.host.parentElement ?? this.host).style.setProperty('--bw', `${(sq * 8) / dpr}px`);
     this.draw(performance.now());
     this.kick();
+  }
+
+  private paintSurface(): void {
+    const sq = this.sq;
+    const cv = this.surface;
+    cv.width = cv.height = sq * 8;
+    const g = cv.getContext('2d');
+    if (!g) return;
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const isLight = (row + col) % 2 === 0;
+        const [down, up] = isLight ? this.pal.lightGrain : this.pal.darkGrain;
+        g.fillStyle = isLight ? this.pal.light : this.pal.dark;
+        g.fillRect(col * sq, row * sq, sq, sq);
+        for (const m of texture(sq, this.scale, col, row)) {
+          g.fillStyle = m.t > 0 ? up : down;
+          g.fillRect(col * sq + m.x, row * sq + m.y, m.w, m.h);
+        }
+      }
+    }
   }
 
   private cell(s: Square): [number, number] {
@@ -337,6 +362,7 @@ export class BoardView {
     }
     if (this.hooks.canPick(s)) {
       this.sel = s;
+      this.selAt = performance.now();
       this.targets = this.hooks.legal(s);
       this.drag = { sq: s, x, y, sx: x, sy: y, moved: false };
       try {
@@ -393,8 +419,13 @@ export class BoardView {
     this.step(now);
     this.draw(now);
     const pulsing = this.check !== null && !this.reduced;
-    if (this.anim || this.parts.length || this.drag?.moved || pulsing || now < this.busyUntil) this.kick();
+    if (this.anim || this.parts.length || this.drag?.moved || pulsing || this.idling() || now < this.busyUntil) this.kick();
   };
+
+  /** The one idle: the picked piece, while it is not being dragged. */
+  private idling(): boolean {
+    return this.sel !== null && !this.drag?.moved && !this.reduced;
+  }
 
   private land(fx: MoveFx): void {
     if (fx.captured) this.pieces.delete(fx.captured.square);
@@ -458,7 +489,13 @@ export class BoardView {
     const oyy = cy + (this.sq - size) / 2;
     const half = (N - 1) / 2;
     const mini = this.trayScale;
+    // one particle per 2x2 block of art pixels, so a 32-pixel piece bursts into about as many as a 16-pixel one did
+    const blocks = new Map<number, { x: number; y: number; c: string }>();
     for (const px of this.sprites.pixels(cap.piece.color, cap.piece.type)) {
+      const key = (px.y >> 1) * N + (px.x >> 1);
+      if (!blocks.has(key)) blocks.set(key, { x: px.x & ~1, y: px.y & ~1, c: px.c });
+    }
+    for (const px of blocks.values()) {
       const dx = px.x - half;
       const dy = px.y - half;
       const sp = this.sq * (0.0016 + Math.random() * 0.0034);
@@ -512,12 +549,7 @@ export class BoardView {
       g.translate(Math.round(Math.sin(sh * 0.11) * amp), Math.round(Math.cos(sh * 0.17) * amp));
     }
 
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        g.fillStyle = (row + col) % 2 === 0 ? pal.light : pal.dark;
-        g.fillRect(col * sq, this.oy + row * sq, sq, sq);
-      }
-    }
+    g.drawImage(this.surface, 0, this.oy);
 
     if (this.last) {
       g.fillStyle = pal.last;
@@ -552,7 +584,7 @@ export class BoardView {
     }
 
     // where the picked piece can go: square pips, and brackets on captures
-    const u = Math.max(1, this.scale);
+    const u = Math.max(1, this.scale * 2); // one art pixel of the old 16-pixel set: the overlays keep their size
     for (const t of this.targets) {
       const [x, y] = this.cell(t.to);
       g.fillStyle = pal.dot;
@@ -574,10 +606,11 @@ export class BoardView {
     }
 
     const dragging = this.drag?.moved ? this.drag.sq : null;
+    const up = this.idling() && Math.floor((now - this.selAt) / 300) % 2 === 0 ? this.scale : 0;
     for (const [s, p] of this.pieces) {
       if (s === dragging || s === this.fallen) continue;
       const [x, y] = this.cell(s as Square);
-      this.blit(this.sprites.image(p.color, p.type), x, y);
+      this.blit(this.sprites.image(p.color, p.type), x, s === this.sel ? y - up : y);
     }
 
     for (const ar of this.arrows) this.arrow(ar);
@@ -595,12 +628,12 @@ export class BoardView {
       if (age < 0) continue;
       let x = p.x;
       let y = p.y;
-      let s = this.scale;
+      let s = this.scale * 2;
       if (p.homed) {
         const k = easeIn(clamp01((age - BURST - p.wait) / HOME));
         x = p.hx + (p.tx - p.hx) * k;
         y = p.hy + (p.ty - p.hy) * k;
-        s = this.scale + (this.trayScale - this.scale) * k;
+        s = (this.scale + (this.trayScale - this.scale) * k) * 2;
       }
       g.fillStyle = p.c;
       g.fillRect(Math.round(x), Math.round(y), Math.ceil(s), Math.ceil(s));

@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 .prod-token
 public/engine/
+sheet/
