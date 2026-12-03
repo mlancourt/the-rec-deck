@@ -62,7 +62,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
   newBtn.type = 'button';
   newBtn.className = 'kl-btn';
   newBtn.textContent = 'NEW DEAL';
-  newBtn.addEventListener('click', () => newDeal());
+  newBtn.addEventListener('click', () => (!over && newDealResult(g, id, ctx.today) ? confirmDeal() : newDeal()));
   head.append(label, newBtn);
   const stage = document.createElement('div');
   stage.className = 'kl-stage';
@@ -144,6 +144,35 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     again.textContent = 'NEW DEAL';
     again.addEventListener('click', () => newDeal());
     box.append(title, stats, again);
+    wrap.append(box);
+    root.append(wrap);
+    card = wrap;
+  }
+
+  /** K9 as amended: the header's NEW DEAL asks first when leaving this deal would count as a loss. */
+  function confirmDeal(): void {
+    card?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'kl-over';
+    const box = document.createElement('div');
+    box.className = 'kl-card';
+    const ask = document.createElement('div');
+    ask.className = 'kl-win px';
+    ask.textContent = 'NEW DEAL? THIS ONE COUNTS AS A LOSS.';
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'kl-btn';
+    yes.textContent = 'NEW DEAL';
+    yes.addEventListener('click', () => newDeal());
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'kl-btn go';
+    no.textContent = 'KEEP PLAYING';
+    no.addEventListener('click', () => {
+      wrap.remove();
+      card = null;
+    });
+    box.append(ask, yes, no);
     wrap.append(box);
     root.append(wrap);
     card = wrap;
