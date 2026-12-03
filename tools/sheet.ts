@@ -1,6 +1,6 @@
-// The contact sheets (chess G17, Klondike C13): the art as the phone will show it, before anyone else sees it.
-// Writes sheet/chess.png and sheet/klondike.png (gitignored) and prints chess G6's four contrast numbers, then
-// Klondike C6's six; exits non-zero if one of the ten fails.
+// The contact sheets (chess G17, Klondike C13, Ex Force X27): the art as the phone will show it, before anyone else sees it.
+// Writes sheet/chess.png, sheet/klondike.png and sheet/ex-force.png (gitignored) and prints chess G6's four contrast
+// numbers, Klondike C6's six, then Ex Force X22's; exits non-zero if one of them fails.
 // Pure Node: token values are read from the :root block of src/shell/styles.css. Run: npm run sheet
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -365,5 +365,187 @@ for (const [name, v, floor] of kchecks) {
   const pass = v >= floor;
   ok &&= pass;
   console.log(`${name} ${v.toFixed(2)} : 1  (floor ${floor})  ${pass ? 'ok' : 'FAIL'}`);
+}
+// ==== Ex Force (X27) ====
+const xart = await import('../src/cartridges/ex-force/art.ts');
+const xpal = (await import('../src/cartridges/ex-force/palette.ts')).buildPalette(vars as unknown as Parameters<typeof buildPalette>[0]);
+const xr = await import('../src/cartridges/ex-force/render.ts');
+const xsim = await import('../src/cartridges/ex-force/sim.ts');
+const { sectorOf, TYPES: XTYPES } = await import('../src/cartridges/ex-force/data.ts');
+const xprog = await import('../src/cartridges/ex-force/progress.ts');
+
+const XW = 1600;
+const XH = 12000;
+const xpx = Buffer.alloc(XW * XH * 3);
+/** A filled rectangle, clipped to [cx0, cx1) x [cy0, cy1), blended at alpha a. */
+const xrect = (x: number, y: number, w: number, h: number, c: string, a = 1, cx0 = 0, cy0 = 0, cx1 = XW, cy1 = XH) => {
+  const [r, g, b] = parse(c);
+  for (let j = Math.max(cy0, y); j < Math.min(cy1, y + h); j++)
+    for (let i = Math.max(cx0, x); i < Math.min(cx1, x + w); i++) {
+      const o = (j * XW + i) * 3;
+      xpx[o] = Math.round((xpx[o] ?? 0) * (1 - a) + r * a);
+      xpx[o + 1] = Math.round((xpx[o + 1] ?? 0) * (1 - a) + g * a);
+      xpx[o + 2] = Math.round((xpx[o + 2] ?? 0) * (1 - a) + b * a);
+    }
+};
+xrect(0, 0, XW, XH, xpal.field);
+
+/** A render target: art pixels at k device pixels each, origin (ox, oy), clipped to w x h art pixels. */
+const xtarget = (ox: number, oy: number, k: number, w: number, h: number) => ({
+  rect: (x: number, y: number, rw: number, rh: number, c: string, a = 1) =>
+    xrect(ox + x * k, oy + y * k, rw * k, rh * k, c, a, ox, oy, ox + w * k, oy + h * k),
+  sprite(name: string, x: number, y: number, a = 1, flat = false, sk = 1) {
+    const c = xart.cells(name);
+    const ramp = xpal.ramps[(xart.SPRITES[name] as { ramp: keyof typeof xpal.ramps }).ramp];
+    for (let i = 0; i < c.t.length; i++) {
+      const v = c.t[i] ?? -1;
+      if (v < 0) continue;
+      const px0 = ox + (x + (i % c.w) * sk) * k;
+      const py0 = oy + (y + Math.floor(i / c.w) * sk) * k;
+      xrect(px0, py0, k * sk, k * sk, flat ? xpal.flash : (ramp[v] ?? ''), a, ox, oy, ox + w * k, oy + h * k);
+    }
+  },
+});
+const whole = (k: number) => xtarget(0, 0, k, XW, XH);
+const names = Object.keys(xart.SPRITES);
+
+let xy = M;
+// (a) every sprite as a flat silhouette at 1x, then shaded at 4x on the field colour
+{
+  let x = M;
+  let rowH = 0;
+  for (const n of names) {
+    const c = xart.cells(n);
+    if (x + c.w > XW - M) {
+      x = M;
+      xy += rowH + 8;
+      rowH = 0;
+    }
+    for (let i = 0; i < c.t.length; i++) if ((c.t[i] ?? -1) >= 0) xrect(x + (i % c.w), xy + Math.floor(i / c.w), 1, 1, vars.text ?? '');
+    x += c.w + 10;
+    rowH = Math.max(rowH, c.h);
+  }
+  xy += rowH + 32;
+  x = M;
+  rowH = 0;
+  for (const n of names) {
+    const c = xart.cells(n);
+    if (x + c.w * 4 > XW - M) {
+      x = M;
+      xy += rowH + 16;
+      rowH = 0;
+    }
+    whole(1).sprite(n, x, xy, 1, false, 4);
+    x += c.w * 4 + 16;
+    rowH = Math.max(rowH, c.h * 4);
+  }
+  xy += rowH + 48;
+}
+
+// (b) every shot, pickup and burst frame over the star field at phone scale (4x)
+{
+  const g = xtarget(M, xy, 4, 240, 76);
+  xr.drawStars(g, xpal, 0, 76, false);
+  const small = ['maser', 'maser2', 'rail', 'missile', 'eshot', 'dart', 'kmis', 'capacitor', 'fluffernutter', 'beer', 'salvage', 'drone', 'panther'];
+  let x = 6;
+  for (const n of small) {
+    const c = xart.cells(n);
+    g.sprite(n, x, 4);
+    x += c.w + 5;
+  }
+  for (let f = 0; f < 6; f++) {
+    g.sprite(`burst${f}`, 4 + f * 18, 22);
+    g.sprite(`burst${f}`, 4 + f * 36, 42, 1, false, 2);
+  }
+  // a shot on a burst: enemy shots are drawn last, so they are never lost against one
+  g.sprite('eshot', 4 + 2 * 36 + 13, 42 + 13);
+  g.sprite('dart', 4 + 3 * 36 + 13, 42 + 13);
+  g.sprite('eshot', 4 + 2 * 18 + 5, 22 + 5);
+  xy += 76 * 4 + 48;
+}
+
+// (c) one staged frame of sector 1 at phone size: 240 x 400 art pixels at 4x, under its top band.
+// The sortie is the real simulation, flown for fifteen seconds on a fixed tape.
+{
+  const h = 400;
+  const s = xsim.newSortie(sectorOf('kristang'), xprog.loadout(xprog.fresh()), 1942, h);
+  s.gun = 2;
+  s.px = 44; // flown off to one side, so the formation coming down the middle is whole
+  for (let i = 0; i < 885; i++) {
+    s.invuln = 2;
+    xsim.step(s, i > 840 ? 0.8 : 0, i > 600 && i < 660 ? -1 : 0, false);
+  }
+  // the top band (its words are text in the game; no text is drawn here): shields, charges, the chain
+  const band = 26;
+  xrect(M, xy, 960, band * 4, vars.bgSink ?? '');
+  for (let i = 0; i < s.load.shields; i++) xrect(M + 24 + i * 40, xy + 28, 28, 28, i < s.shields ? xpal.ramps.bone[4] ?? '' : xpal.bar);
+  for (let i = 0; i < 3; i++) xrect(M + 960 - 52 - i * 40, xy + 28, 28, 28, i < s.charges ? xpal.prize : xpal.bar);
+  xrect(M + 24, xy + 76, 912, 8, xpal.bar);
+  xrect(M + 24, xy + 76, Math.round((912 * s.chainT) / 120), 8, xpal.prize);
+  const g = xtarget(M, xy + band * 4, 4, 240, h);
+  xr.drawStars(g, xpal, s.t, h, false);
+  xr.drawBackdrop(g, xpal, 'kristang', h);
+  xr.drawThings(g, xpal, s, { reduced: false, ring: -1, ringX: 0, ringY: 0 });
+  // the other backdrops, small, beside it
+  (['thuranin', 'slicer', 'bosphuraq', 'maxolhx'] as const).forEach((id, i) => {
+    const b = xtarget(M + 960 + 32 + (i % 2) * 272, xy + Math.floor(i / 2) * 432, 1, 240, h);
+    xr.drawStars(b, xpal, 0, h, false);
+    xr.drawBackdrop(b, xpal, id, h);
+  });
+  xy += (band + h) * 4 + 48;
+}
+
+// (d) both hangar ships large (8x): the Dutchman at none, three and six refits, then Valkyrie
+{
+  let x = M;
+  for (const n of ['dutch0c', 'dutch1c', 'dutch2c', 'valkc', 'insignia']) {
+    whole(1).sprite(n, x, xy, 1, false, n === 'insignia' ? 6 : 8);
+    x += xart.cells(n).w * 8 + 48;
+  }
+  xy += 44 * 8 + 48;
+  // the three frames of each at 4x: banking left, level, banking right
+  x = M;
+  for (const n of ['dutch0', 'dutch1', 'dutch2', 'valk'])
+    for (const f of ['l', 'c', 'r']) {
+      whole(1).sprite(n + f, x, xy, 1, false, 4);
+      x += xart.cells(n + f).w * 4 + 16;
+    }
+  xy += 44 * 4 + 48;
+}
+
+// (e) the ramps as swatches
+Object.values(xpal.ramps).forEach((ramp, r) => ramp.forEach((c, i) => xrect(M + i * 56, xy + r * 56, 48, 48, c)));
+[...xpal.stars, ...xpal.back].forEach((c, i) => xrect(M + 9 * 56 + i * 56, xy, 48, 48, c));
+xy += 9 * 56 + M;
+
+const xraw = Buffer.alloc((XW * 3 + 1) * xy);
+for (let j = 0; j < xy; j++) xpx.copy(xraw, j * (XW * 3 + 1) + 1, j * XW * 3, (j + 1) * XW * 3);
+writeFileSync(join(root, 'sheet/ex-force.png'), png(XW, xy, xraw));
+console.log(`wrote sheet/ex-force.png (${XW}x${xy})`);
+
+// ---- X22: the readability floors ----
+const body = (n: string): string => {
+  const c = xart.cells(n);
+  const count = Array<number>(8).fill(0);
+  for (const v of c.t) if (v >= 1) count[v] = (count[v] ?? 0) + 1;
+  return xpal.ramps[(xart.SPRITES[n] as { ramp: keyof typeof xpal.ramps }).ramp][count.indexOf(Math.max(...count))] ?? '';
+};
+const shipNames = [...new Set(Object.values(XTYPES).map((t) => t.sprite)), ...names.filter((n) => /^(dutch|valk)/.test(n))];
+const worst = (list: string[]) => list.map((n) => [n, contrast(body(n), xpal.field)] as const).sort((a, b) => a[1] - b[1])[0] ?? ['', 0];
+const shot = worst(['eshot', 'dart']);
+const hull = worst(shipNames.filter((n) => !['kmis', 'drone'].includes(n)));
+const sky = Math.max(...[...xpal.stars, ...xpal.back].map((c) => contrast(c, vars.bg ?? '')));
+const xchecks: [string, number, number, boolean][] = [
+  [`enemy shot vs field (${shot[0]})`.padEnd(34), shot[1], 5, shot[1] >= 5],
+  [`ship body vs field (${hull[0]})`.padEnd(34), hull[1], 2.2, hull[1] >= 2.2],
+  ['brightest star or backdrop vs bg'.padEnd(34), sky, 1.6, sky <= 1.6],
+];
+for (const [name, v, floor, pass] of xchecks) {
+  ok &&= pass;
+  console.log(`${name} ${v.toFixed(2)} : 1  (${floor === 1.6 ? 'ceiling' : 'floor'} ${floor})  ${pass ? 'ok' : 'FAIL'}`);
+}
+for (const rampName of ['bone', 'valk', 'kristang', 'thuranin', 'bosphuraq', 'maxolhx'] as const) {
+  const w = worst(shipNames.filter((n) => (xart.SPRITES[n] as { ramp: string }).ramp === rampName));
+  console.log(`  ${rampName.padEnd(10)} body ${w[1].toFixed(2)} : 1 (${w[0]})`);
 }
 if (!ok) process.exit(1);

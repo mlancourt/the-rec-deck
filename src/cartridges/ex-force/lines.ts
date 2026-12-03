@@ -1,0 +1,212 @@
+// The three voices (X25). Every line is ours: names and terms from the books, no sentence from them.
+// One line at a time in the top band, 48 characters at most, each shown with its speaker's name.
+// Skippy heckles and gloats; the ship's AI gives the status calls: Nagatha on the Dutchman, Bilby on Valkyrie.
+
+export type Speaker = 'SKIPPY' | 'NAGATHA' | 'BILBY';
+export type SkippyOn = 'start' | 'odds' | 'drop' | 'trick' | 'win' | 'loss' | 'refit' | 'valkyrie' | 'slicer';
+export type StatusOn = 'shield' | 'last' | 'boss' | 'damper' | 'pickup';
+
+export const SKIPPY: Record<SkippyOn, string[]> = {
+  start: [
+    'Try not to embarrass me out there, Joe.',
+    'Monkeys at the controls. What could go wrong?',
+    'I did the hard part. You just steer.',
+    'Relax, Joe. I am magnificent enough for both.',
+    'Jump complete. You may applaud me now.',
+    'Hostiles ahead. I counted so you need not.',
+    'Grand Admiral Skippy, commencing your sortie.',
+    'Fly straight, shoot things, trust the beer can.',
+  ],
+  odds: [
+    'The beetles just shortened your odds, Joe.',
+    'Somewhere a Jeraptha is losing his shirt.',
+    'The betting line moved. In your favor, even.',
+    'A beetle bookie just said a rude word.',
+    'Odds are up. I take full credit, obviously.',
+    'The Jeraptha are raising the stakes on you.',
+    'Huh. A monkey on a streak. Mark the date.',
+    'Better odds. Do not let it go to your head.',
+  ],
+  drop: [
+    'And the streak is dead. Nice going, Joe.',
+    'The beetles want their money back.',
+    'Chain broken. I am not angry, just superior.',
+    'That was a perfectly good streak you wasted.',
+    'A Jeraptha just tore up his betting slip.',
+    'Back to even odds. Typical monkey work.',
+    'You had one job, and it was shooting things.',
+    'Streak over. I will pretend I did not see it.',
+  ],
+  trick: [
+    'Behold! Microwormholes, by yours truly.',
+    'Masers through a wormhole. You are welcome.',
+    'I poked holes in spacetime. Again. For you.',
+    'Everything on the scope, all at once. Ta-da.',
+    'That is physics doing what I tell it to.',
+    'Skippy the Magnificent strikes. Hold applause.',
+    'One trick from the beer can. Use it wisely.',
+    'They never saw it coming. Nobody ever does.',
+  ],
+  win: [
+    'We won. By we, I mostly mean me.',
+    'Flagship down. Tell Chang I said you did fine.',
+    'Not bad for a monkey. I said what I said.',
+    'Victory! Somebody write an opera about me.',
+    'Sector cleared. My plan worked. Shocking.',
+    'The Merry Band of Pirates does it again.',
+    'Smythe will want to hear this one twice.',
+    'You flew that well, Joe. Tell no one I said so.',
+  ],
+  loss: [
+    'Well. That was our ship. I liked that ship.',
+    'Ejecting the crew. Somebody grab my can.',
+    'I had a plan. It did not include that.',
+    'We will patch her up. We always patch her up.',
+    'Simms is going to bill you for this, Joe.',
+    'Shields gone, hull gone, dignity gone.',
+    'Good news: I survived. Bad news: all of it.',
+    'Next time, try moving out of the way.',
+  ],
+  refit: [
+    'Bolted on. Stolen fair and square.',
+    'Another refit. She is almost a real warship.',
+    'Installed. Do not ask where I found the parts.',
+    'Friedlander asked how it works. Adorable.',
+    'New toy fitted. Try not to scratch it.',
+    'Salvage in, firepower out. I am a genius.',
+    'Refitted, and better than her makers managed.',
+    'That goes on the ship. The receipt does not.',
+  ],
+  valkyrie: [
+    'Three kitty hulls, one Valkyrie. My finest work.',
+    'Sliced, stolen and refitted. Meet Valkyrie.',
+    'I refitted three wrecks into a battlecruiser.',
+    'The kitties will want those back. Too bad.',
+    'Bagel sliced. Valkyrie is ours now.',
+    'Say hello to Bilby. He comes with the ship.',
+    'Extinction-class, meet your new owners.',
+    'Stolen from the very top shelf. You are welcome.',
+  ],
+  slicer: [
+    'Tuning the wormhole. Do not die yet.',
+    'Almost aligned. Keep dodging, Joe.',
+    'This takes finesse. Buy me some time.',
+    'Hold still. No, not you. The wormhole.',
+    'Slicing a bagel is harder than it looks.',
+    'Their damping field is rude. I am ruder.',
+    'A little longer. Greatness cannot be rushed.',
+    'Stay alive. I only need them lined up.',
+  ],
+};
+
+export const NAGATHA: Record<StatusOn, string[]> = {
+  shield: [
+    'We have lost a shield, dear. Do be careful.',
+    'Shield down. I am sure you meant to dodge.',
+    'That one hurt us, dear. One shield gone.',
+    'A hit, I am afraid. Shields are reduced.',
+    'Shield lost. Might I suggest evasion?',
+    'We took that one squarely. A shield is down.',
+    'Oh dear. One less shield between us and them.',
+    'The shield generator is struggling. Mind it.',
+  ],
+  last: [
+    'That was our last shield, dear. Fly gently.',
+    'No shields remain. The next one is hull.',
+    'Shields are gone. I would rather not explode.',
+    'Last shield lost. Please be very careful now.',
+    'We are bare, dear. Nothing left to absorb it.',
+    'Shields exhausted. One more hit ends us.',
+    'I have no shield left to give you. Do dodge.',
+    'Hull only now. I trust you entirely. Mostly.',
+  ],
+  boss: [
+    'A very large contact is jumping in, dear.',
+    'Capital ship ahead. Do mind its guns.',
+    'Their flagship has arrived. Steady now.',
+    'Gamma-ray burst ahead. Something large.',
+    'Large hostile inbound. I have its measure.',
+    'The big one is here. Skippy, do behave.',
+    'Flagship on the scope. Courage, dear.',
+    'Sitrep: one flagship, rather cross with us.',
+  ],
+  damper: [
+    'Damping field. Skippy cannot do his trick.',
+    'A damper is up. No microwormholes for now.',
+    'We are being damped. Destroy that ship, dear.',
+    'Damping field detected. Skippy is sulking.',
+    'The ringed ship is the damper. Remove it.',
+    'No trick while that damper lives, I fear.',
+    'Field is up. Guns only, until it is dead.',
+    'Skippy is locked out. Kindly shoot the damper.',
+  ],
+  pickup: [
+    'Recovered, dear. Well flown.',
+    'That is aboard. Thank you.',
+    'Got it. Simms will be pleased.',
+    'Collected. Every little bit helps.',
+    'Aboard and stowed. Nicely done.',
+    'That will come in handy, I think.',
+    'Picked up. Tidy flying, dear.',
+    'Stowed. Do keep them coming.',
+  ],
+};
+
+export const BILBY: Record<StatusOn, string[]> = {
+  shield: [
+    'Whoa, lost a shield there, dude.',
+    "Shield's down one. No stress, still good.",
+    'Took a hit, man. One shield gone.',
+    'Ouch. That shaved a shield off, Joe.',
+    'Shield popped. Maybe go around the next one.',
+    "We're down a shield, bro. Hull's still mellow.",
+    'Bummer, that one landed. Shield count minus one.',
+    'Hit confirmed. Lost a shield. Shaking it off.',
+  ],
+  last: [
+    'Dude. That was the last shield.',
+    "Zero shields, man. Next one's all hull.",
+    "We're running naked, Joe. Dodge like crazy.",
+    'Last shield just wiped out. Careful now.',
+    'No shields left. Not gonna sugarcoat it, bro.',
+    "Shields are toast. One more and we're done.",
+    "That's all the shield we had. Stay loose.",
+    'Hull only, dude. I believe in you. Seriously.',
+  ],
+  boss: [
+    'Heads up, something huge just jumped in.',
+    'Big contact, dude. Like, flagship big.',
+    'Whoa. Their boss ship is here. Guns hot.',
+    "Gamma burst ahead. That's a heavy one, man.",
+    "Flagship inbound. Targeting's all dialed in.",
+    'The big kahuna showed up. Batteries ready.',
+    'Sitrep: one giant ship, majorly unfriendly.',
+    'Large hostile on the scope. We got this, Joe.',
+  ],
+  damper: [
+    "Damping field's up. Skippy's benched, dude.",
+    'Bummer. Damper on the field, no trick.',
+    "We're damped, man. Pop the ringed one.",
+    "No wormholes till that damper's gone.",
+    "Field's locking Skippy out. Guns only, bro.",
+    'See the ship with the ring? Shoot that.',
+    "Damper detected. Skippy's gonna pout.",
+    "Trick's offline, dude. Kill the damper first.",
+  ],
+  pickup: [
+    'Sweet. Got it.',
+    'Scooped it up, dude.',
+    'Nice grab, Joe.',
+    "That's aboard. Righteous.",
+    'Snagged it. Clean flying.',
+    'Got the goods, man.',
+    "Pickup's in the bay. Stoked.",
+    "Collected. Keep 'em coming, bro.",
+  ],
+};
+
+/** Skippy will not say a boss's whole name (X10). */
+export const shorten = (short: string): string => `I am not saying all that. It is ${short} now.`;
+
+export const FAN_NOTICE = "A fan game. Expeditionary Force is Craig Alanson's. Not affiliated, not for sale.";
+export const MOTTO = 'TRUST THE AWESOMENESS';
