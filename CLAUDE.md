@@ -52,7 +52,7 @@ The spec is the whole job. Write the smallest diff that does it.
 
 ## The Worker (`worker/`)
 - Routes (all need `Authorization: Bearer <token>`, 401 otherwise; CORS for `https://games.lannyai.com` + localhost): `POST /api/result` (idempotent on `result_id`, 201 + scoreboard), `GET /api/stats`, `GET /api/health`.
-- KV: `results:<YYYY-MM>` arrays, `months` index, `scoreboard` cache.
+- KV: `results:<YYYY-MM>` arrays, `months` index.
 - Streak math lives ONLY in `worker/src/streaks.ts`: pure functions, 100% covered (enforced by `npm test`).
 - The POST body is the `GameResult` + `result_id` + `cartridge: { title, kind, scoring }` (the Worker needs kind/scoring for dailies and "best").
 

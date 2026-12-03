@@ -91,7 +91,7 @@ describe('POST /api/result', () => {
     expect(board.games[0]).toMatchObject({ id: 'coin-flip', title: 'COIN FLIP', plays: 1, wins: 1 });
     expect(JSON.parse(env.RESULTS.data.get('results:2026-10')!)).toHaveLength(1);
     expect(JSON.parse(env.RESULTS.data.get('months')!)).toEqual(['2026-10']);
-    expect(JSON.parse(env.RESULTS.data.get('scoreboard')!)).toEqual(board);
+    expect(env.RESULTS.data.has('scoreboard')).toBe(false);
   });
 
   it('is idempotent on result_id', async () => {
@@ -102,11 +102,14 @@ describe('POST /api/result', () => {
     expect(JSON.parse(env.RESULTS.data.get('results:2026-10')!)).toHaveLength(1);
   });
 
-  it('recomputes the scoreboard if the cached copy is missing on a duplicate', async () => {
+  it('answers a duplicate with a scoreboard built at the request time, not the earlier one', async () => {
     await post(result());
-    env.RESULTS.data.delete('scoreboard');
-    const again = await post(result());
-    expect(((await again.json()) as Scoreboard).games[0].plays).toBe(1);
+    const later = new Date('2026-10-16T17:00:00Z'); // three days on: the streak has lapsed
+    const again = await handle(req('/api/result', { method: 'POST', body: JSON.stringify(result()) }), env, later);
+    expect(again.status).toBe(200);
+    const board = (await again.json()) as Scoreboard;
+    expect(board.deck_streak).toBe(0);
+    expect(board.games[0].plays).toBe(1);
   });
 
   it('files results by their own Central date, keeping the month index sorted', async () => {

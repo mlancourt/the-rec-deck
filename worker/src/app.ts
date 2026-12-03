@@ -1,6 +1,6 @@
 // rec-deck-api routes: stores results in KV and serves the scoreboard. Single user, bearer-token auth.
 
-import type { CartridgeKind, CartridgeScoring, Outcome, ResultEnvelope, Scoreboard } from '../../src/shell/contract';
+import type { CartridgeKind, CartridgeScoring, Outcome, ResultEnvelope } from '../../src/shell/contract';
 import { buildScoreboard, isValidDate, type ResultRecord } from './streaks';
 import type { Env } from './types';
 
@@ -11,7 +11,6 @@ const KINDS: CartridgeKind[] = ['session', 'daily', 'endless'];
 const SCORINGS: CartridgeScoring[] = ['winloss', 'score', 'time', 'moves'];
 
 const MONTHS_KEY = 'months';
-const SCOREBOARD_KEY = 'scoreboard';
 const monthKey = (date: string) => `results:${date.slice(0, 7)}`;
 
 function allowedOrigin(origin: string | null): string | null {
@@ -102,9 +101,8 @@ async function postResult(req: Request, env: Env, now: Date): Promise<Response> 
   const { months, byMonth } = await loadAll(env);
   const all = [...byMonth.values()].flat();
   if (all.some((r) => r.result_id === parsed.result_id)) {
-    // Idempotent: already stored. 200 with the current scoreboard so the client dequeues it.
-    const board = (await env.RESULTS.get<Scoreboard>(SCOREBOARD_KEY, 'json')) ?? buildScoreboard(all, now);
-    return json(req, 200, board);
+    // Idempotent: already stored. 200 with a scoreboard built now so the client dequeues it.
+    return json(req, 200, buildScoreboard(all, now));
   }
 
   const record: ResultRecord = { ...parsed, received_at: now.toISOString() };
@@ -114,9 +112,7 @@ async function postResult(req: Request, env: Env, now: Date): Promise<Response> 
   await env.RESULTS.put(monthKey(parsed.date), JSON.stringify(list));
   if (!months.includes(month)) await env.RESULTS.put(MONTHS_KEY, JSON.stringify([...months, month].sort()));
 
-  const board = buildScoreboard([...all, record], now);
-  await env.RESULTS.put(SCOREBOARD_KEY, JSON.stringify(board));
-  return json(req, 201, board);
+  return json(req, 201, buildScoreboard([...all, record], now));
 }
 
 async function getStats(req: Request, env: Env, now: Date): Promise<Response> {
