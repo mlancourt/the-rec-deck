@@ -46,7 +46,7 @@ The spec is the whole job. Write the smallest diff that does it.
 ## Skin
 - Colours ONLY from the tokens in `:root` (`src/shell/styles.css`); no colour literal elsewhere except `rgba(0,0,0,…)` shadows. Tints are `color-mix(in srgb, var(--tone) N%, var(--bg-raise))`.
 - Near-black matte cabinet, warm off-white text, ONE orange (`--accent`, the marquee light). No neon rainbow, no glow on anything but the accent, no gradients.
-- ONE pixel font (Press Start 2P, OFL, `public/fonts/`, see `THIRD_PARTY.md`) for the marquee, cartridge titles, and scoreboard digits only. Body text is the system stack.
+- ONE pixel font (Press Start 2P, OFL, `public/fonts/`, see `THIRD_PARTY.md`) for the marquee, cartridge titles, scoreboard digits, and in-game HUDs (scores, timers, counters). Body text is the system stack.
 - Scanlines ≤4% opacity on shell chrome only, never over a game surface, off under `prefers-reduced-motion` and the reduced-effects setting. The game surface is always clean.
 - One ≤300ms cabinet slot-in animation; none under reduced motion. Icons come from `npm run icons` (`tools/gen-icons.ts`).
 
