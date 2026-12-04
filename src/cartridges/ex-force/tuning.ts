@@ -59,7 +59,8 @@ export const T = {
   grab: 11,
   drift: 0.6,
   capSalvage: 10, // a capacitor at the gun cap
-  droneBonus: 15,
+  droneBonus: 3,
+  droneSafe: 20, // steps a drone spends ejecting sideways, when it cannot be hit
   dropWeights: [5, 3, 2], // capacitor, Fluffernutter, beer can
 
   // the enemy

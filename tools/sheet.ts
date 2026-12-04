@@ -502,7 +502,7 @@ let xy = M;
     whole(1).sprite(n, x, xy, 1, false, n === 'insignia' ? 6 : 8);
     x += xart.cells(n).w * 8 + 48;
   }
-  xy += 44 * 8 + 48;
+  xy += 56 * 8 + 48;
   // the three frames of each at 4x: banking left, level, banking right
   x = M;
   for (const n of ['dutch0', 'dutch1', 'dutch2', 'valk'])
@@ -510,7 +510,7 @@ let xy = M;
       whole(1).sprite(n + f, x, xy, 1, false, 4);
       x += xart.cells(n + f).w * 4 + 16;
     }
-  xy += 44 * 4 + 48;
+  xy += 56 * 4 + 48;
 }
 
 // (e) the ramps as swatches

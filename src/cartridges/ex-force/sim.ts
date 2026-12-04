@@ -261,8 +261,9 @@ export function odds(chain: number): number {
   return o;
 }
 
-/** A stealthed ship: not drawn solid, cannot be hit, does not fire. */
-export const hidden = (sh: Ship): boolean => sh.type.stealth === true && sh.age % (T.stealthOn + T.stealthOff) >= T.stealthOn;
+/** A stealthed ship (not drawn solid, cannot be hit, does not fire), or a recorder drone still ejecting. */
+export const hidden = (sh: Ship): boolean =>
+  sh.type.drone ? sh.age <= T.droneSafe : sh.type.stealth === true && sh.age % (T.stealthOn + T.stealthOff) >= T.stealthOn;
 
 /** A beam in its firing steps (after the warning line). */
 export const beamLive = (sh: Ship): boolean => sh.beam > 0 && sh.beam <= T.beamFire;
@@ -426,7 +427,13 @@ function kill(s: Sortie, sh: Ship): void {
     s.salvage += T.droneBonus;
     emit(s, E.drone);
   } else if (ty.species === 'thuranin' && !ty.missile) {
-    spawn(s, TYPES.drone as ShipType, PATHS.up as Path, sh.x, sh.y, -1);
+    // the drone ejects sideways, out of the column our fire is coming up (and back in if that is off the field)
+    const d = spawn(s, TYPES.drone as ShipType, PATHS.eject as Path, sh.x, sh.y, -1);
+    if (d) {
+      const away = sh.x >= s.px ? 1 : -1;
+      const reach = d.vx * T.droneSafe;
+      d.vx *= sh.x + away * reach < T.edge || sh.x + away * reach > W - T.edge ? -away : away;
+    }
   }
   release(s, sh, false); // after the drone is out: a freed slot must not be handed to it
   if (sh.part) {
@@ -438,7 +445,7 @@ function kill(s: Sortie, sh: Ship): void {
 
 function damage(s: Sortie, sh: Ship, dmg: number): void {
   sh.flash = 2;
-  if (sh.type.immune) return;
+  if (sh.type.immune || (sh.type.drone && hidden(sh))) return;
   sh.hp -= dmg;
   if (sh.hp <= 0) kill(s, sh);
   else if (sh.type.runs && sh.run === 0 && sh.hp <= sh.type.hp * T.runAt) sh.run = T.runSteps;
@@ -565,6 +572,10 @@ function move(s: Sortie, sh: Ship): void {
       break;
     case 'wait':
       if (sh.aux++ > (p.holdT ?? 0)) sh.y += p.vy;
+      break;
+    case 'eject':
+      if (sh.age <= (p.holdT ?? 0)) sh.x += sh.vx;
+      else sh.y += p.vy;
       break;
     case 'seek':
       sh.vx = Math.max(-0.9, Math.min(0.9, sh.vx + (s.px > sh.x ? 0.03 : -0.03)));

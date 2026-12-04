@@ -34,6 +34,9 @@ const CSS = `
 .xf-head{width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .xf-name{font-size:11px}
 .xf-salv{font-size:11px;color:var(--a)}
+.xf-bay{width:100%;display:flex;align-items:center;gap:12px}
+.xf-bay .xf-art{flex:none;margin:0 8px}
+.xf-bay .xf-say{text-align:left}
 .xf-list{width:100%;display:flex;flex-direction:column;gap:6px}
 .xf-item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%;padding:9px 11px;
   font:inherit;color:inherit;background:var(--raise);border:1px solid var(--ln);border-radius:var(--r);cursor:pointer;box-sizing:border-box}
@@ -193,7 +196,8 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
       const b = el('button', `xf-item${open ? ' can' : done ? ' has' : ' off'}`);
       b.disabled = !open;
       const best = progress.best[sec.id];
-      const why = sec.id === 'slicer' ? (done ? 'Flown. The hulls are yours.' : 'Needs all six refits and the Thuranin boss.') : `${sec.tier}${best ? ` · BEST ${best}` : ''}`;
+      const need = sec.id === 'slicer' && !open && !done ? 'Needs all six refits and the Thuranin boss.' : '';
+      const why = need || (sec.id === 'slicer' && done ? 'Flown. The hulls are yours.' : `${sec.tier}${best ? ` · BEST ${best}` : ''}`);
       b.append(el('b', '', sec.title), el('i', 'px', open ? 'FLY' : done ? 'DONE' : 'LOCKED'), el('small', '', sec.ship > ship ? `${why} · needs Valkyrie` : why));
       b.onclick = () => sortie(sec);
       ladder.append(b);
@@ -201,14 +205,15 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     const berth = el('button', 'xf-item off');
     berth.disabled = true;
     berth.append(el('b', '', 'EXCALIBUR'), el('i', 'px', 'EMPTY'), el('small', '', 'NOTHING TO STEAL YET'));
+    const bay = el('div', 'xf-bay');
+    bay.append(picture(playerSprite(ship, L.stage, 0), 3), say);
     pad.append(
       head,
-      picture(playerSprite(ship, L.stage, 0), 4),
-      say,
-      el('div', 'px xf-sub', `REFITS ${bought(progress, ship)}/6`),
-      refits,
+      bay,
       el('div', 'px xf-sub', 'SECTORS'),
       ladder,
+      el('div', 'px xf-sub', `REFITS ${bought(progress, ship)}/6`),
+      refits,
       el('div', 'px xf-sub', 'NEXT BERTH'),
       berth,
     );
@@ -231,8 +236,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     const warn = el('div', 'xf-over xf-warn');
     warn.append(el('b', 'px', 'WARNING'), el('span', '', sector.boss.name));
     warn.hidden = true;
-    const tap = el('div', 'xf-over xf-tap px', 'TAP TO RESUME');
-    tap.hidden = true;
+    const tap = el('div', 'xf-over xf-tap px', 'TAP TO START');
     stage.append(canvas, warn, tap);
     const foot = el('div', 'xf-foot');
     const trickBtn = el('button', 'xf-btn xf-trick');
@@ -418,7 +422,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     let mx = 0;
     let my = 0;
     let wantTrick = false;
-    let paused = false;
+    let paused = true; // a sortie opens paused, under TAP TO START (X11)
     let raf = 0;
     let last = performance.now();
     let liftAt = last;
@@ -432,6 +436,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     const resume = () => {
       paused = false;
       tap.hidden = true;
+      tap.textContent = 'TAP TO RESUME';
       last = liftAt = performance.now();
       acc = 0;
       cancelAnimationFrame(raf);
@@ -515,7 +520,7 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     ro.observe(host);
     hud();
     line('SKIPPY', pickLine(SKIPPY.start, 'start'));
-    raf = requestAnimationFrame(frame);
+    draw();
   }
 
   // ---- result card ----

@@ -189,27 +189,46 @@ describe('the simulation', () => {
     expect(s.tricks).toBe(1);
   });
 
-  it('a recorder drone pays only when shot', () => {
-    const s = sortie();
-    foe(s, 0, 't1', 120, 80);
-    zap(s, 0, 120, 80);
-    step(s, 0, 0, false);
+  it('a recorder drone ejects sideways out of our fire, cannot be hit while it does, and pays only when shot', () => {
+    const eject = () => {
+      const s = sortie();
+      foe(s, 0, 't1', 120, 80);
+      zap(s, 0, 120, 80);
+      step(s, 0, 0, false);
+      return s;
+    };
+    const s = eject();
     const drone = s.ships.find((sh) => sh.on && sh.type.drone) as (typeof s.ships)[number];
     expect(drone).toBeTruthy();
-    const miss = JSON.parse(JSON.stringify({ x: drone.x, y: drone.y })) as { x: number; y: number };
-    run(s, 130);
+    for (let i = 0; i < T.droneSafe; i++) {
+      zap(s, 1, drone.x, drone.y);
+      step(s, 0, 0, false);
+    }
+    (s.pshots[101] as (typeof s.pshots)[number]).on = false;
+    expect(drone.on).toBe(true);
+    expect(drone.y).toBe(80);
+    expect(Math.abs(drone.x - 120)).toBeGreaterThanOrEqual(30); // clear of the column the kill came up
+    run(s, 160);
     expect(s.ships.some((sh) => sh.on)).toBe(false);
     expect(s.salvage).toBe(0);
 
-    const s2 = sortie();
-    foe(s2, 0, 't1', miss.x, 80);
-    zap(s2, 0, miss.x, 80);
-    step(s2, 0, 0, false);
+    const s2 = eject();
     const d2 = s2.ships.find((sh) => sh.on && sh.type.drone) as (typeof s.ships)[number];
-    zap(s2, 1, d2.x, d2.y + (PATHS.up as { vy: number }).vy);
+    run(s2, T.droneSafe);
+    zap(s2, 1, d2.x, d2.y + (PATHS.eject as { vy: number }).vy);
     step(s2, 0, 0, false);
     expect(s2.salvage).toBe(T.droneBonus);
     expect(events(s2)).toContain(E.drone);
+
+    // near a side it ejects back into the field
+    const s3 = sortie();
+    s3.px = 20;
+    foe(s3, 0, 't1', 226, 80);
+    zap(s3, 0, 226, 80);
+    step(s3, 0, 0, false);
+    const d3 = s3.ships.find((sh) => sh.on && sh.type.drone) as (typeof s.ships)[number];
+    run(s3, T.droneSafe);
+    expect(d3.x).toBeLessThan(226);
   });
 
   it('a Maxolhx heavy at a quarter health jumps out in three seconds and pays nothing; killed first, it pays', () => {
@@ -388,6 +407,27 @@ describe('the tables', () => {
             expect(PATHS[a.path ?? '']).toBeTruthy();
           }
         }
+      }
+    }
+  });
+
+  it('every sector has six or more marked formations, and steady fire at gun level 1 clears each one for its pickup', () => {
+    for (const sec0 of SECTORS.filter((x) => x.waves.length)) {
+      const marked = sec0.waves.filter((w) => (w[5] ?? '').includes('m'));
+      expect(marked.length, sec0.id).toBeGreaterThanOrEqual(6);
+      const l = loadout(sec0.ship ? { ...fresh(), cleared: ['slicer'] } : fresh());
+      for (const w of marked) {
+        const row: Wave = [1, w[1], w[2], w[3], w[4], w[5], w[6]];
+        const s = newSortie({ ...sec0, waves: [row, [900, 'solo', 'k1', 'down', 120]] }, l, 1, 480);
+        let paid = false;
+        for (let i = 0; i < 1500 && !paid; i++) {
+          s.gun = 1;
+          s.invuln = 2;
+          const low = s.ships.filter((sh) => sh.on && sh.warp === 0 && sh.y > 0 && !sh.type.drone).sort((p, q) => q.y - p.y)[0];
+          step(s, low ? Math.max(-3, Math.min(3, low.x - s.px)) : 0, 0, false);
+          paid = drops(s) > 0;
+        }
+        expect(paid, `${sec0.id} ${w[0]}s ${w[1]} ${w[3]}`).toBe(true);
       }
     }
   });
