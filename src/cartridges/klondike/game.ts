@@ -56,9 +56,15 @@ export function undo(g: Game, now: number): Game | null {
 const meta = (g: Game) => ({ deal: g.deal, moves: g.moves, undos: g.undos, passes: g.passes });
 const seconds = (g: Game) => Math.max(1, Math.round(g.ms / 1000));
 
-/** K9: a win. No `score`: the scoreboard's best for `time` is the fastest win. */
+/** S1: 10,000 less 10 a second, 100 an undo, 200 a pass (each turn of the waste); never under 1,000. */
+export function score(s: number, undos: number, passes: number): number {
+  return Math.max(1000, 10_000 - 10 * s - 100 * undos - 200 * passes);
+}
+
+/** K9 + S2: a win, with its score (S1) from the same rounded seconds it reports. */
 export function winResult(g: Game, game: string, date: string): GameResult {
-  return { game, date, outcome: 'win', duration_s: seconds(g), meta: meta(g) };
+  const s = seconds(g);
+  return { game, date, outcome: 'win', score: score(s, g.undos, g.passes), duration_s: s, meta: meta(g) };
 }
 
 /** K9: leaving a deal for a new one. A loss after any action; nothing if none was taken. */

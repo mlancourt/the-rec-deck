@@ -6,12 +6,12 @@ import { start } from './play';
 
 export const manifest: CartridgeManifest = {
   id: 'klondike',
-  title: 'KLONDIKE',
+  title: 'SOLITAIRE',
   tagline: 'Every deal can be won.',
   icon: '♠',
   kind: 'session',
-  scoring: 'time',
-  version: '1.2.0',
+  scoring: 'score',
+  version: '1.3.0',
 };
 
 export function mount(el: HTMLElement, ctx: CartridgeContext): () => void {

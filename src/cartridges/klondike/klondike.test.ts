@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { bestOf, type ResultRecord } from '../../../worker/src/streaks';
 import { DEALS } from './deals';
-import { act, clockAt, GAP_CAP_MS, newDealResult, newGame, undo, winResult, type Game } from './game';
+import { act, clockAt, GAP_CAP_MS, newDealResult, newGame, score, undo, winResult, type Game } from './game';
+import { manifest } from './index';
 import { apply, bestTo, deal, finishLine, finishing, shuffle, won, type Action, type Col, type Table } from './rules';
 import { solve } from './solver';
 
@@ -232,16 +234,69 @@ describe('results (K9)', () => {
     expect(r).not.toHaveProperty('score');
   });
 
-  it('reports a win with the play time, without a score', () => {
+  it('reports a win with the play time and its score (S2)', () => {
     const g: Game = { ...newGame(3, DEALS[2] as number), moves: 120, undos: 4, passes: 2, ms: 184_400, last: 1 };
     const r = winResult(g, 'klondike', '2026-01-02');
     expect(r).toEqual({
       game: 'klondike',
       date: '2026-01-02',
       outcome: 'win',
+      score: score(184, 4, 2),
       duration_s: 184,
       meta: { deal: 3, moves: 120, undos: 4, passes: 2 },
     });
-    expect(r).not.toHaveProperty('score');
+    expect(r.score).toBe(10_000 - 1_840 - 400 - 400);
+  });
+});
+
+describe('the score (S1)', () => {
+  it('scores the worked example: 3:30, 2 undos, 1 pass is 7,500', () => {
+    expect(score(210, 2, 1)).toBe(7_500);
+  });
+
+  it('charges 10 a second, 100 an undo and 200 a pass, each alone', () => {
+    expect(score(0, 0, 0)).toBe(10_000);
+    expect(score(95, 0, 0)).toBe(9_050);
+    expect(score(0, 3, 0)).toBe(9_700);
+    expect(score(0, 0, 4)).toBe(9_200);
+  });
+
+  it('never goes under 1,000: a 20-minute win scores 1,000', () => {
+    expect(score(1_200, 0, 0)).toBe(1_000);
+    expect(score(900, 0, 0)).toBe(1_000);
+    expect(score(1, 999, 999)).toBe(1_000);
+  });
+
+  it('is an integer every time, from the rounded seconds the win reports', () => {
+    for (const ms of [999, 1_499, 1_500, 61_234, 209_600, 1_234_567]) {
+      const g: Game = { ...newGame(1, 1), undos: 3, passes: 1, ms, last: 1 };
+      const r = winResult(g, 'klondike', '2026-01-02');
+      expect(Number.isInteger(r.score)).toBe(true);
+      expect(r.score).toBe(score(r.duration_s, 3, 1));
+    }
+  });
+});
+
+describe('the manifest (S4)', () => {
+  it('is SOLITAIRE to the player, klondike to the records, scored by score', () => {
+    expect(manifest).toMatchObject({ id: 'klondike', title: 'SOLITAIRE', scoring: 'score', version: '1.3.0' });
+  });
+});
+
+describe('the best (starting fresh)', () => {
+  it('takes the highest score among scored wins and skips the old time-only wins', () => {
+    const rec = (n: number, duration_s: number, s?: number): ResultRecord => ({
+      game: 'klondike',
+      date: '2026-01-02',
+      outcome: 'win',
+      duration_s,
+      ...(s === undefined ? {} : { score: s }),
+      result_id: `r${n}`,
+      cartridge: { title: n < 3 ? 'KLONDIKE' : 'SOLITAIRE', kind: 'session', scoring: n < 3 ? 'time' : 'score' },
+      received_at: `2026-01-02T00:00:0${n}Z`,
+    });
+    const records = [rec(1, 95), rec(2, 120), rec(3, 300, 7_000), rec(4, 210, 7_500), rec(5, 600, 4_000)];
+    expect(bestOf(records, manifest.scoring)).toBe(7_500);
+    expect(bestOf(records.slice(0, 2), manifest.scoring)).toBeNull();
   });
 });

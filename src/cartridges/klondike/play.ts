@@ -24,9 +24,10 @@ const CSS = `
 .kl-card{margin:30% 12px 12px;min-width:220px;padding:18px 16px;display:flex;flex-direction:column;gap:14px;align-items:center;
   text-align:center;background:var(--raise);border:1px solid var(--ln);border-radius:calc(var(--r)*2);box-shadow:0 10px 30px rgba(0,0,0,.55)}
 .kl-win{font-size:16px;color:var(--a)}
-.kl-stats{display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:10px}
-.kl-stats span:nth-child(odd){color:var(--td);text-align:left}
-.kl-stats span:nth-child(even){text-align:right}
+.kl-score{font-size:24px}
+.kl-stats{display:grid;grid-template-columns:auto auto auto;gap:6px 14px;font-size:10px}
+.kl-stats span{text-align:right}
+.kl-stats span:nth-child(3n+1){color:var(--td);text-align:left}
 `;
 
 const fmt = (ms: number): string => {
@@ -129,21 +130,32 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     const title = document.createElement('div');
     title.className = 'kl-win px';
     title.textContent = 'YOU WIN';
+    const r = winResult(g, id, ctx.today);
+    const s = r.duration_s;
+    const pts = (n: number) => n.toLocaleString('en-US');
+    const total = document.createElement('div');
+    total.className = 'kl-score px';
+    total.textContent = pts(r.score ?? 0);
     const stats = document.createElement('div');
     stats.className = 'kl-stats px';
-    for (const [k, v] of [['TIME', fmt(g.ms)], ['MOVES', String(g.moves)], ['UNDOS', String(g.undos)]]) {
-      const a = document.createElement('span');
-      a.textContent = k;
-      const b = document.createElement('span');
-      b.textContent = v;
-      stats.append(a, b);
+    const rows: [string, string, number][] = [
+      ['TIME', fmt(s * 1000), 10 * s],
+      ['UNDOS', String(g.undos), 100 * g.undos],
+      ['PASSES', String(g.passes), 200 * g.passes],
+    ];
+    for (const [k, v, cost] of rows) {
+      for (const text of [k, v, cost ? `-${pts(cost)}` : '0']) {
+        const c = document.createElement('span');
+        c.textContent = text;
+        stats.append(c);
+      }
     }
     const again = document.createElement('button');
     again.type = 'button';
     again.className = 'kl-btn go';
     again.textContent = 'NEW DEAL';
     again.addEventListener('click', () => newDeal());
-    box.append(title, stats, again);
+    box.append(title, total, stats, again);
     wrap.append(box);
     root.append(wrap);
     card = wrap;
