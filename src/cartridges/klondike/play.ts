@@ -3,7 +3,7 @@
 
 import type { CartridgeContext } from '../../shell/contract';
 import { DEALS } from './deals';
-import { act, clockAt, fromSave, newDealResult, newGame, undo, winResult, type Game } from './game';
+import { act, clockAt, COST, fromSave, newDealResult, newGame, undo, winResult, type Game } from './game';
 import { buildPalette } from './palette';
 import { apply, bestTo, finishLine, finishing, type Action, type Table } from './rules';
 import { makeSfx } from './sfx';
@@ -139,9 +139,9 @@ export function start(host: HTMLElement, ctx: CartridgeContext, id: string): () 
     const stats = document.createElement('div');
     stats.className = 'kl-stats px';
     const rows: [string, string, number][] = [
-      ['TIME', fmt(s * 1000), 10 * s],
-      ['UNDOS', String(g.undos), 100 * g.undos],
-      ['PASSES', String(g.passes), 200 * g.passes],
+      ['TIME', fmt(s * 1000), COST.second * s],
+      ['UNDOS', String(g.undos), COST.undo * g.undos],
+      ['PASSES', String(g.passes), COST.pass * g.passes],
     ];
     for (const [k, v, cost] of rows) {
       for (const text of [k, v, cost ? `-${pts(cost)}` : '0']) {

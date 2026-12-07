@@ -57,8 +57,9 @@ const meta = (g: Game) => ({ deal: g.deal, moves: g.moves, undos: g.undos, passe
 const seconds = (g: Game) => Math.max(1, Math.round(g.ms / 1000));
 
 /** S1: 10,000 less 10 a second, 100 an undo, 200 a pass (each turn of the waste); never under 1,000. */
+export const COST = { second: 10, undo: 100, pass: 200 } as const;
 export function score(s: number, undos: number, passes: number): number {
-  return Math.max(1000, 10_000 - 10 * s - 100 * undos - 200 * passes);
+  return Math.max(1000, 10_000 - COST.second * s - COST.undo * undos - COST.pass * passes);
 }
 
 /** K9 + S2: a win, with its score (S1) from the same rounded seconds it reports. */
